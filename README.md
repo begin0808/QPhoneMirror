@@ -1,14 +1,16 @@
 # QPhoneMirror
 
+**繁體中文** | [English](README.en.md)
+
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-1B825B?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/badge/Version-V20261124-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
+[![Release](https://img.shields.io/badge/Version-V20261211-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 
 **QPhoneMirror** 是一款專為 Windows 設計的**免費、開源、免安裝、100% 台灣繁體中文**跨平台手機投影與高畫質電腦螢幕錄影工具。
 
 - **完全免費、無廣告、無浮水印、手機端不須安裝任何 App**
-- **一鍵自動下載核心**：首次使用時一鍵從官方 GitHub 下載對應開源核心（Scrcpy / UxPlay / FFmpeg），完成後即可永久離線使用
+- **一鍵自動下載核心**：首次使用時一鍵從官方 GitHub 下載對應開源核心（Scrcpy / UxPlay / FFmpeg），完成後即可永久離線使用；之後也能從左下角「更新核心」個別更新為官方最新版
 - **三套高對比主題即時切換**：櫻花薄荷・可愛清新 ／ 森林燕麥・北歐清新 ／ 星空軟糖・柔和夜色（全介面按鈕與文字皆達 WCAG ≥ 4.5:1 清晰對比）
 
 ![QPhoneMirror 三套高對比質感主題展示](assets/screenshots/07_themes_showcase.png)
@@ -45,7 +47,9 @@
   - **指定程式視窗錄製**（直接單選運作中的程式或手機投影視窗，一般硬體加速程式也能正常錄製；Netflix 等受版權保護的串流影片除外）
   - **滑鼠框選錄影區域**（支援多螢幕負座標拖曳框選）
 - **雙軌聲音無損混音**：可獨立開關「錄製電腦系統聲音（WASAPI 內錄，預設關閉）」與「錄製麥克風旁白（支援耳機麥克風）」，錄影中途若耳機斷線會自動補靜音，絕不截斷影片。
-- **資料保護機制**：原子封裝輸出、混流失敗自動搶救完整純畫面影片，並支援自訂儲存資料夾。
+- **音畫精準同步**：實際量測 FFmpeg 擷取第一個畫面的時間，自動校正聲音與畫面的起點差。
+- **資料保護機制**：原子封裝輸出、混流失敗自動保留完整純畫面影片；程式意外被強制結束時，下次啟動會自動救回錄影（含聲音），並支援自訂儲存資料夾。
+- **黑畫面提示**：錄到幾乎全黑的畫面（例如受版權保護的串流影片）時，停止錄影後會主動說明原因。
 
 ### 4. 內建完整操作說明與獨立執行紀錄視窗
 - 左側內建 9 大章節「操作說明」（含 USB 偵錯安全性說明，支援滑鼠反白選取與右鍵複製），並提供獨立彈出式「執行紀錄」視窗方便檢視連線明細與快速排查。
@@ -83,7 +87,7 @@ pip install -r requirements.txt
 # 3. 直接啟動程式
 python main.py
 
-# 4. 如需自行打包獨立免安裝 .exe 與發布用 .zip（自動產出 SHA-256）
+# 4. 如需自行打包獨立免安裝 .exe 與發布用 .zip（自動建立 .venv-build 乾淨打包環境並產出 SHA-256）
 python build_exe.py
 ```
 
@@ -94,8 +98,8 @@ python build_exe.py
 ```text
 QPhoneMirror/
 ├── main.py                      # 程式進入點
-├── build_exe.py                 # PyInstaller 一鍵打包腳本（自動更新版本號、產出 .zip 與 SHA-256）
-├── requirements.txt             # Python 相依套件清單
+├── build_exe.py                 # PyInstaller 一鍵打包腳本（乾淨虛擬環境、自動更新版本號、產出 .zip 與 SHA-256）
+├── requirements.txt             # Python 相依套件清單（鎖定實測版本）
 ├── README_使用說明.txt           # 隨免安裝包附帶的離線純文字說明
 ├── config/
 │   ├── settings.py              # 路徑解析、儲存資料夾容錯與原子寫入設定管理
@@ -112,6 +116,7 @@ QPhoneMirror/
     ├── icons.py                 # Pillow 4 倍超採樣全彩圖示繪製器
     ├── components/
     │   ├── clean_option_menu.py # 微軟正黑體與實心下三角箭頭下拉選單元件
+    │   ├── core_update_dialog.py # 核心更新／重新安裝對話框
     │   └── log_console.py       # 執行緒安全佇列獨立彈出式執行紀錄視窗
     ├── tab_android.py           # 安卓手機投影分頁
     ├── tab_ios.py               # 蘋果 AirPlay 分頁
