@@ -260,13 +260,15 @@ class BinaryManager:
         """串流下載檔案至 bin/ 暫存檔（避免數百 MB 載入記憶體），並依需要驗證 SHA-256。"""
         self._ensure_dirs()
         tmp_fd, tmp_name = tempfile.mkstemp(prefix=DOWNLOAD_TEMP_PREFIX, suffix=".zip", dir=str(self.bin_dir))
-        os.close(tmp_fd)
         tmp_path = Path(tmp_name)
+        # 必須直接沿用 mkstemp 已開啟的檔案寫入：Windows 不允許以 "wb"（截斷重建）重新開啟已設為隱藏的檔案，
+        # 會直接拋出 PermissionError，導致所有核心都無法下載。
+        out_file = os.fdopen(tmp_fd, "wb")
         set_hidden_attribute(tmp_path)
 
         hasher = hashlib.sha256() if expected_digest.startswith("sha256:") else None
         try:
-            with requests.get(
+            with out_file as out_f, requests.get(
                 url,
                 headers={"User-Agent": "QPhoneMirror"},
                 stream=True,
@@ -275,19 +277,18 @@ class BinaryManager:
                 dl.raise_for_status()
                 total_size = int(dl.headers.get("content-length", 0))
                 downloaded = 0
-                with open(tmp_path, "wb") as out_f:
-                    for chunk in dl.iter_content(chunk_size=131072):
-                        if not chunk:
-                            continue
-                        out_f.write(chunk)
-                        if hasher is not None:
-                            hasher.update(chunk)
-                        downloaded += len(chunk)
-                        if total_size > 0:
-                            ratio = progress_start + progress_span * min(downloaded / total_size, 1.0)
-                            mb_done = downloaded / (1024 * 1024)
-                            mb_total = total_size / (1024 * 1024)
-                            self._emit(progress_cb, ratio, f"下載中 {mb_done:.1f} / {mb_total:.1f} MB...")
+                for chunk in dl.iter_content(chunk_size=131072):
+                    if not chunk:
+                        continue
+                    out_f.write(chunk)
+                    if hasher is not None:
+                        hasher.update(chunk)
+                    downloaded += len(chunk)
+                    if total_size > 0:
+                        ratio = progress_start + progress_span * min(downloaded / total_size, 1.0)
+                        mb_done = downloaded / (1024 * 1024)
+                        mb_total = total_size / (1024 * 1024)
+                        self._emit(progress_cb, ratio, f"下載中 {mb_done:.1f} / {mb_total:.1f} MB...")
 
             if hasher is not None:
                 expected_hex = expected_digest.split(":", 1)[1].strip().lower()
@@ -387,9 +388,9 @@ class BinaryManager:
             self._log(log_cb, msg)
             return False, msg
 
-        except PermissionError:
+        except PermissionError as exc:
             msg = "部分核心檔案正在執行中，請先停止所有安卓投影視窗後再重新安裝。"
-            self._log(log_cb, msg)
+            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
             return False, msg
         except requests.RequestException as exc:
             msg = f"網路連線失敗，無法自動下載 Scrcpy：{exc}"
@@ -505,9 +506,9 @@ class BinaryManager:
             self._log(log_cb, msg)
             return False, msg
 
-        except PermissionError:
+        except PermissionError as exc:
             msg = "ffmpeg.exe 目前正在執行中，請先停止錄影後再重新安裝。"
-            self._log(log_cb, msg)
+            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
             return False, msg
         except requests.RequestException as exc:
             msg = f"網路連線失敗，無法自動下載 FFmpeg：{exc}"
@@ -616,9 +617,9 @@ class BinaryManager:
             self._log(log_cb, msg)
             return False, msg
 
-        except PermissionError:
+        except PermissionError as exc:
             msg = "AirPlay 核心正在執行中，請先停止 AirPlay 接收器後再重新安裝。"
-            self._log(log_cb, msg)
+            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
             return False, msg
         except requests.RequestException as exc:
             msg = f"網路連線失敗，無法自動下載 AirPlay 核心：{exc}"
@@ -646,9 +647,9 @@ class BinaryManager:
             msg = "壓縮檔內找不到 UxPlay 執行檔，請確認選擇的檔案是否正確。"
             self._log(log_cb, msg)
             return False, msg
-        except PermissionError:
+        except PermissionError as exc:
             msg = "AirPlay 核心檔案正在執行中，請先關閉 AirPlay 接收器後再重新匯入。"
-            self._log(log_cb, msg)
+            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
             return False, msg
         except Exception as exc:
             msg = f"匯入壓縮檔失敗：{exc}"
