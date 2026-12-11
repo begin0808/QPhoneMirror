@@ -1,7 +1,9 @@
-customtkinter>=5.2.2
-pillow>=10.0.0
-psutil>=5.9.0
-requests>=2.31.0
-SoundCard>=0.4.3
-numpy>=1.24.0
-pyinstaller>=6.0.0
+﻿# 鎖定為實際測試過的版本：打包腳本會依此建立乾淨環境，避免自動升級到未經測試的大版本
+# （例如 customtkinter 6.x 變更了內部繪圖介面，可能影響自製下拉選單）
+customtkinter==5.2.2
+pillow==12.1.1
+psutil==7.2.2
+requests==2.32.5
+SoundCard==0.4.6
+numpy==1.26.4
+pyinstaller==6.19.0

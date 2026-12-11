@@ -38,6 +38,7 @@ class IOSTab(ctk.CTkScrollableFrame):
         self.log_cb = log_cb
         self.on_core_updated = on_core_updated
         self._downloading = False
+        self._stopping = False
 
         self._build_ui()
         self.apply_theme(theme)
@@ -445,6 +446,8 @@ class IOSTab(ctk.CTkScrollableFrame):
         threading.Thread(target=_worker, daemon=True).start()
 
     def _start_airplay(self) -> None:
+        if self._stopping:
+            return
         name = self.name_entry.get().strip() or "QPhoneMirror-電腦"
         fps = int(self.ios_fps_var.get().split()[0])
         res = self.ios_res_var.get()
@@ -473,8 +476,30 @@ class IOSTab(ctk.CTkScrollableFrame):
         self.airplay_status_lbl.configure(text=msg)
 
     def _stop_airplay(self) -> None:
-        self.engine.stop_airplay(log_cb=self.log_cb)
-        self.airplay_status_lbl.configure(text="AirPlay 接收器已停止。")
+        """於背景執行緒停止接收器（結束子程序最多需等待 3 秒），避免主畫面卡住。"""
+        if self._stopping:
+            return
+        self._stopping = True
+        self.start_btn.configure(state="disabled")
+        self.stop_btn.configure(state="disabled", text="停止中...")
+        self.airplay_status_lbl.configure(text="正在停止 AirPlay 接收器，請稍候...")
+
+        def _worker() -> None:
+            try:
+                self.engine.stop_airplay(log_cb=self.log_cb)
+            except Exception as exc:
+                self.log_cb(f"停止 AirPlay 接收器時發生錯誤：{exc}")
+            finally:
+
+                def _done() -> None:
+                    self._stopping = False
+                    self.start_btn.configure(state="normal")
+                    self.stop_btn.configure(state="normal", text="停止接收")
+                    self.airplay_status_lbl.configure(text="AirPlay 接收器已停止。")
+
+                self._safe_after(0, _done)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     # ── 主題即時換膚 ──
     def apply_theme(self, theme: Dict[str, Any]) -> None:

@@ -10,7 +10,7 @@ import tkinter as tk
 from tkinter import messagebox
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import customtkinter as ctk
 import psutil
@@ -24,6 +24,8 @@ from config.settings import (
     STUDIO_URL,
     SettingsManager,
     get_app_dir,
+    get_default_captures_dir,
+    resolve_captures_dir,
 )
 from config.themes import (
     CORNER_BTN,
@@ -39,6 +41,7 @@ from core.binary_manager import BinaryManager
 from core.ios_engine import IOSEngine
 from core.screen_recorder import ScreenRecorderEngine
 from ui.components.clean_option_menu import CleanOptionMenu
+from ui.components.core_update_dialog import CoreUpdateDialog
 from ui.components.log_console import LogWindowManager
 from ui.icons import create_facebook_icon, create_menu_icons
 from ui.tab_android import AndroidTab
@@ -78,6 +81,20 @@ class QPhoneMirrorApp(ctk.CTk):
         self._active_tab = "android"
         self._closing = False
         self._build_layout()
+        self.core_update = CoreUpdateDialog(
+            self,
+            binary_manager=self.binary_manager,
+            theme=self.theme,
+            log_cb=self.log_manager.append,
+            block_reason=self._core_update_block_reason,
+            before_install=self._before_core_install,
+            tab_lookup=lambda key: {
+                "android": self.tab_android,
+                "ios": self.tab_ios,
+                "recorder": self.tab_recorder,
+            }.get(key),
+            on_installed=self._recheck_all_cores,
+        )
         self._apply_theme_all()
         self._refresh_sidebar_status()
 
@@ -88,7 +105,47 @@ class QPhoneMirrorApp(ctk.CTk):
         if self.binary_manager.check_status().android_ready:
             self.after(400, self.tab_android.scan_devices)
 
+        # 背景清理上次異常結束殘留的下載暫存檔，並救回未完成封裝的錄影
+        self.after(1500, self._startup_housekeeping)
+
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _startup_housekeeping(self) -> None:
+        """於背景執行緒清除殘留暫存檔並救回上次被強制結束的錄影，完成後於錄影分頁提示。"""
+
+        def _worker() -> None:
+            try:
+                self.binary_manager.cleanup_stale_temp_files()
+            except Exception:
+                pass
+
+            recovered = []
+            try:
+                dirs = [resolve_captures_dir(), get_default_captures_dir()]
+                recovered = self.recorder_engine.recover_orphan_recordings(dirs, log_cb=self.log_manager.append)
+            except Exception as exc:
+                self.log_manager.append(f"檢查殘留錄影暫存檔時發生錯誤：{exc}")
+
+            if not recovered:
+                return
+            names = "、".join(p.name for p in recovered[:3])
+            if len(recovered) > 3:
+                names += f" 等 {len(recovered)} 個檔案"
+            notice = f"已救回上次程式未正常結束時的錄影：{names}（可按「開啟錄影資料夾」查看，影片最後約 2 秒可能遺失）。"
+
+            def _show() -> None:
+                try:
+                    if not self._closing and not self.recorder_engine.is_busy():
+                        self.tab_recorder.status_lbl.configure(text=notice)
+                except Exception:
+                    pass
+
+            try:
+                self.after(0, _show)
+            except Exception:
+                pass
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _center_on_screen(self, logical_w: int, logical_h: int) -> None:
         """讀取 Windows 實際實體工作區（排除工作列），將視窗精準置於螢幕正中央。"""
@@ -272,15 +329,29 @@ class QPhoneMirrorApp(ctk.CTk):
         )
         self.recorder_core_lbl.pack(fill="x", padx=10, pady=(1, 6))
 
+        core_btn_row = ctk.CTkFrame(self.status_card, fg_color="transparent")
+        core_btn_row.pack(fill="x", padx=10, pady=(0, 5))
+        core_btn_row.grid_columnconfigure((0, 1), weight=1, uniform="core_btns")
+
         self.recheck_btn = ctk.CTkButton(
-            self.status_card,
-            text="重新檢測核心",
+            core_btn_row,
+            text="重新檢測",
             height=28,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12, "bold"),
             command=self._recheck_all_cores,
         )
-        self.recheck_btn.pack(fill="x", padx=10, pady=(0, 5))
+        self.recheck_btn.grid(row=0, column=0, sticky="ew", padx=(0, 3))
+
+        self.update_core_btn = ctk.CTkButton(
+            core_btn_row,
+            text="更新核心",
+            height=28,
+            corner_radius=CORNER_BTN,
+            font=(FONT_FAMILY, 12, "bold"),
+            command=self._open_core_update,
+        )
+        self.update_core_btn.grid(row=0, column=1, sticky="ew", padx=(3, 0))
 
         self.open_log_btn = ctk.CTkButton(
             self.status_card,
@@ -399,11 +470,12 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.status_card.configure(fg_color=t["bg_card"], border_color=t["border"])
         self.status_card_title.configure(text_color=t["text_primary"])
-        self.recheck_btn.configure(
-            fg_color=t["bg_badge"],
-            hover_color=t["nav_active"],
-            text_color=t["text_primary"],
-        )
+        for core_btn in (self.recheck_btn, self.update_core_btn):
+            core_btn.configure(
+                fg_color=t["bg_badge"],
+                hover_color=t["nav_active"],
+                text_color=t["text_primary"],
+            )
         self.open_log_btn.configure(
             fg_color=t["bg_input"],
             hover_color=t["nav_hover"],
@@ -422,6 +494,7 @@ class QPhoneMirrorApp(ctk.CTk):
         self.tab_recorder.apply_theme(t)
         self.tab_guide.apply_theme(t)
         self.log_manager.apply_theme(t)
+        self.core_update.apply_theme(t)
 
     def _refresh_sidebar_status(self) -> None:
         status = self.binary_manager.check_status()
@@ -452,6 +525,28 @@ class QPhoneMirrorApp(ctk.CTk):
         self.log_manager.append(
             f"核心檢測完成 | {status.android_message} | {status.ios_message} | {status.recorder_message}"
         )
+
+    def _open_core_update(self) -> None:
+        if self._closing:
+            return
+        self.core_update.show()
+
+    def _core_update_block_reason(self, key: str) -> Optional[str]:
+        """回傳目前無法更新指定核心的原因（核心檔案正在使用中時無法替換）。"""
+        if self._closing:
+            return "程式正在結束中，無法更新核心。"
+        if key == "android" and self.android_engine.is_mirroring():
+            return "安卓投影正在進行中，請先按下「停止投影」再更新 Android 核心。"
+        if key == "ios" and self.ios_engine.is_running():
+            return "AirPlay 接收器正在執行中，請先按下「停止接收」再更新 AirPlay 核心。"
+        if key == "recorder" and self.recorder_engine.is_busy():
+            return "電腦螢幕錄影正在進行或封裝中，請等待完成後再更新 FFmpeg 核心。"
+        return None
+
+    def _before_core_install(self, key: str) -> None:
+        """更新 Android 核心前先關閉本程式啟動的 adb server，否則 adb.exe 被占用無法替換。"""
+        if key == "android" and self._is_own_adb_running():
+            self.android_engine.kill_adb_server()
 
     def _is_own_adb_running(self) -> bool:
         """僅偵測由本程式 bin/scrcpy 啟動的 adb.exe，避免誤關 Android Studio 等其他工具的 adb server。"""
@@ -514,7 +609,7 @@ class QPhoneMirrorApp(ctk.CTk):
             self.body_frame.pack_forget()
             closing_lbl = ctk.CTkLabel(
                 self,
-                text="正在安全封裝錄影與結束背景連線，完成後將自動關閉視窗，請稍候...",
+                text="正在安全封裝錄影與結束背景連線，完成後將自動關閉視窗，請稍候...\n（長時間錄影的影音合成可能需要數分鐘，請勿強制結束程式）",
                 font=(FONT_FAMILY, 14, "bold"),
                 text_color=self.theme["text_primary"],
             )
@@ -527,7 +622,9 @@ class QPhoneMirrorApp(ctk.CTk):
                 if self.recorder_engine.is_recording():
                     self.recorder_engine.stop_recording(log_cb=self.log_manager.append)
                 elif self.recorder_engine.is_busy():
-                    self.recorder_engine.wait_until_idle(timeout=300)
+                    # 不設上限：合成本身已有依錄影長度計算的逾時（最長 2 倍錄影時間 + 120 秒），
+                    # 若在此提前放棄等待，長時間錄影會在合成途中被結束程式中斷。
+                    self.recorder_engine.wait_until_idle(timeout=None)
                 if self.android_engine.is_mirroring():
                     self.android_engine.stop_all(log_cb=self.log_manager.append)
                 if self.ios_engine.is_running():

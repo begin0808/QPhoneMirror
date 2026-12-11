@@ -17,12 +17,13 @@ import wave
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable, Deque, List, Optional, Tuple
 
 import numpy as np
 import psutil
 
-from config.settings import resolve_captures_dir
+from config.settings import resolve_captures_dir, set_hidden_attribute
 from core.binary_manager import BinaryManager
 from core.window_finder import get_primary_monitor_bounds, get_virtual_screen_bounds
 
@@ -33,6 +34,30 @@ CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform ==
 SAMPLE_RATE = 48000
 CHANNELS = 2
 CHUNK_FRAMES = 2400  # 50ms per block
+
+# 音畫同步：FFmpeg 印出「Press [q] to stop」時第一個畫格已擷取完成，實測（FFmpeg 9.0 gdigrab，
+# 以 -copyts 比對牆上時鐘）穩定提前約 43～46 ms，取 45 ms 作為修正量。
+FIRST_FRAME_MARKER = "Press [q] to stop"
+FIRST_FRAME_LEAD_SEC = 0.045
+# 偵測不到上述訊息時（例如非常舊版的 FFmpeg）的備援估計：啟動後約 0.12 秒擷取第一格
+FALLBACK_FIRST_FRAME_DELAY_SEC = 0.12
+# 音軌與畫面的起點差超過此範圍視為量測異常，不做校正
+MAX_SYNC_CORRECTION_SEC = 5.0
+_FFMPEG_PROBLEM_RE = re.compile(r"\[(warning|error|fatal|panic)\]\s*", re.IGNORECASE)
+
+# 錄影暫存資料夾前綴（建立在儲存資料夾底下並設為隱藏）
+TEMP_DIR_PREFIX = ".qpm_rec_"
+# 暫存資料夾最後修改時間距今超過此秒數，才視為上次異常結束的殘留（避免動到另一個執行中程式的錄影）
+ORPHAN_MIN_AGE_SEC = 120
+
+# 黑畫面偵測：yuv420p 有限範圍的純黑亮度為 16，取 24 以下視為「接近純黑」
+BLACK_LUMA_MAX = 24
+BLACK_PIXEL_RATIO = 0.85  # 單一取樣畫面中接近純黑像素的比例門檻
+BLACK_SAMPLE_POINTS = (0.15, 0.35, 0.55, 0.75, 0.90)
+BLACK_SCREEN_HINT = (
+    "偵測到錄影畫面幾乎全黑。若錄製的是 Netflix 等受版權保護的串流影片，這是正常現象（詳見「操作說明」的常見問題）；"
+    "若不是，請確認錄影範圍與目標視窗是否正確。"
+)
 
 
 @dataclass
@@ -49,6 +74,54 @@ class ScreenRecordOptions:
     system_audio: bool = False  # 電腦系統聲音內錄（電腦播放音效／線上會議對方聲音），預設關閉
     target_window_title: str = ""
     target_hwnd: int = 0
+
+
+def build_audio_sync_filter(track_count: int, offsets: Optional[List[float]] = None) -> str:
+    """依各音軌與畫面第一格的時間差產生 filter_complex，輸出標籤為 [aout]。
+
+    輸入 0 為畫面，輸入 1..N 為音軌。偏差在 ±20 ms 內視為已同步；超過 MAX_SYNC_CORRECTION_SEC
+    視為量測異常而不校正。兩條音軌會以 amix 混音（normalize=0：不自動把各軌音量減半）。
+    """
+    parts: List[str] = []
+    labels: List[str] = []
+    for idx in range(track_count):
+        offset = 0.0
+        if offsets and idx < len(offsets) and offsets[idx] is not None:
+            offset = float(offsets[idx])
+        if abs(offset) > MAX_SYNC_CORRECTION_SEC:
+            offset = 0.0
+        src = f"[{idx + 1}:a]"
+        label = f"[a{idx + 1}]"
+        if offset <= -0.02:
+            parts.append(f"{src}atrim=start={-offset:.3f},asetpts=PTS-STARTPTS{label}")
+        elif offset >= 0.02:
+            parts.append(f"{src}adelay=delays={int(round(offset * 1000))}:all=1{label}")
+        else:
+            parts.append(f"{src}anull{label}")
+        labels.append(label)
+
+    if track_count == 1:
+        parts[-1] = parts[-1][: -len(labels[0])] + "[aout]"
+    else:
+        parts.append(f"{''.join(labels)}amix=inputs={track_count}:duration=longest:dropout_transition=2:normalize=0[aout]")
+    return ";".join(parts)
+
+
+def _dpi_aware_env() -> dict:
+    """回傳啟動 FFmpeg 用的環境變數：強制以 DPI 感知模式執行 gdigrab。
+
+    本程式以 Per-Monitor DPI 感知運作，傳給 FFmpeg 的錄影座標都是實體像素。官方 BtbN 版 FFmpeg 的
+    manifest 已宣告 PerMonitorV2，但備援載點或系統 PATH 上的舊版 FFmpeg 可能沒有；未感知 DPI 時，
+    gdigrab 會以縮放後的邏輯座標檢查虛擬桌面左界，導致主螢幕左側或上方的副螢幕在縮放非 100% 時無法錄製。
+    Windows 相容性層 HighDpiAware 可讓這類程式改以實體像素運作，對已宣告感知的版本則不影響。
+    """
+    env = dict(os.environ)
+    if sys.platform == "win32":
+        layers = env.get("__COMPAT_LAYER", "").split()
+        if not any(layer.lower() == "highdpiaware" for layer in layers):
+            layers.append("HighDpiAware")
+        env["__COMPAT_LAYER"] = " ".join(layers)
+    return env
 
 
 def normalize_even_region(region: Tuple[int, int, int, int]) -> Tuple[int, int, int, int]:
@@ -83,9 +156,9 @@ def clamp_region_to_virtual_screen(
     return (left, top, cw, ch)
 
 
-def _unique_output_path(directory: Path, prefix: str, suffix: str) -> Path:
-    """產生不覆蓋既有檔案的唯一輸出檔名。"""
-    base = f"{prefix}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+def _unique_output_path(directory: Path, prefix: str, suffix: str, when: Optional[datetime] = None) -> Path:
+    """產生不覆蓋既有檔案的唯一輸出檔名（when 未指定時以目前時間命名）。"""
+    base = f"{prefix}_{(when or datetime.now()).strftime('%Y%m%d_%H%M%S')}"
     candidate = directory / f"{base}{suffix}"
     if not candidate.exists():
         return candidate
@@ -138,6 +211,13 @@ class _WasapiWavRecorder:
                 pass
 
     def _run(self) -> None:
+        # 必須先載入 soundcard 再呼叫 CoInitializeEx：soundcard 第一次被載入時會自行初始化 COM，
+        # 若本執行緒已先初始化，它會把回傳的 S_FALSE 誤判為錯誤（Error 0x100000001）而載入失敗。
+        try:
+            import soundcard  # noqa: F401
+        except Exception:
+            pass
+
         com_inited = False
         if sys.platform == "win32":
             try:
@@ -243,6 +323,7 @@ class ScreenRecorderEngine:
         self._temp_dir: Optional[Path] = None
         self._audio_recorders: List[_WasapiWavRecorder] = []
         self._video_start_perf: float = 0.0
+        self._video_first_frame_perf: Optional[float] = None
         self._lock = threading.Lock()
         self._stopping = False
         self._finalizing = False
@@ -329,14 +410,21 @@ class ScreenRecorderEngine:
         output_path: Path,
         include_dshow_mic: bool = False,
         resolved_region: Optional[Tuple[int, int, int, int]] = None,
+        crash_safe: bool = False,
     ) -> List[str]:
-        """組合高畫質 H.264 MP4 電腦螢幕錄影的完整 FFmpeg 視訊指令。"""
+        """組合高畫質 H.264 MP4 電腦螢幕錄影的完整 FFmpeg 視訊指令。
+
+        crash_safe=True 時改寫為分段式 MP4（fragmented MP4）：即使程式被強制結束、來不及寫入檔尾，
+        已錄製的片段仍可播放，供下次啟動時救回；正式成品仍會在混流時重新封裝為一般 MP4。
+        """
         cmd: List[str] = [
             str(ffmpeg_path),
             "-y",
             "-hide_banner",
+            "-nostats",
+            # 以 info 等級輸出並標記等級：用來偵測第一格擷取時間（音畫同步），執行紀錄只記錄警告與錯誤
             "-loglevel",
-            "warning",
+            "level+info",
             "-f",
             "gdigrab",
             "-framerate",
@@ -379,6 +467,17 @@ class ScreenRecorderEngine:
 
         if has_dshow:
             cmd.extend(["-c:a", "aac", "-b:a", "192k"])
+
+        if crash_safe:
+            # 每 2 秒一個關鍵影格並依關鍵影格分段，強制結束時最多只遺失約 2 秒畫面
+            cmd.extend(
+                [
+                    "-g",
+                    str(max(2, int(options.fps) * 2)),
+                    "-movflags",
+                    "+frag_keyframe+empty_moov+default_base_moof",
+                ]
+            )
 
         cmd.append(str(output_path))
         return cmd
@@ -428,7 +527,8 @@ class ScreenRecorderEngine:
         if use_wasapi_audio:
             try:
                 # 暫存資料夾建在儲存資料夾底下（同磁碟機），杜絕跨磁碟機搬移失敗與 C 槽爆滿
-                temp_dir = Path(tempfile.mkdtemp(prefix=".qpm_rec_", dir=str(captures_dir)))
+                temp_dir = Path(tempfile.mkdtemp(prefix=TEMP_DIR_PREFIX, dir=str(captures_dir)))
+                set_hidden_attribute(temp_dir)
             except Exception as exc:
                 msg = f"無法建立錄影暫存資料夾：{exc}"
                 self._log(log_cb, msg)
@@ -452,6 +552,7 @@ class ScreenRecorderEngine:
             video_target,
             include_dshow_mic=False,
             resolved_region=resolved_region,
+            crash_safe=temp_dir is not None,
         )
 
         if options.mode == "fullscreen":
@@ -473,10 +574,11 @@ class ScreenRecorderEngine:
         self._stopping = False
 
         try:
-            # 先啟動 FFmpeg，略等約 200ms 貼近首幀啟動時間再啟動 WASAPI 音訊，降低音畫起點落差
+            # 先啟動 FFmpeg（以 DPI 感知模式執行），再立即開始收錄 WASAPI 音訊
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(ffmpeg.parent),
+                env=_dpi_aware_env(),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -486,11 +588,11 @@ class ScreenRecorderEngine:
                 creationflags=CREATE_NO_WINDOW,
             )
             video_start_perf = time.perf_counter()
-            if audio_recorders:
-                time.sleep(0.20)
-                if proc.poll() is None:
-                    for rec in audio_recorders:
-                        rec.start()
+            with self._lock:
+                self._video_first_frame_perf = None
+            # 音訊立即開始收錄；與畫面第一格的實際時間差會在合成時依量測結果精準裁切或補齊
+            for rec in audio_recorders:
+                rec.start()
         except Exception as exc:
             for rec in audio_recorders:
                 rec.stop()
@@ -523,12 +625,24 @@ class ScreenRecorderEngine:
         on_exit: ExitCallback,
     ) -> None:
         tail_lines: Deque[str] = deque(maxlen=8)
+        first_frame_seen = False
         if proc.stdout:
             for raw_line in proc.stdout:
                 line = raw_line.strip()
-                if line:
-                    tail_lines.append(line)
-                    self._log(log_cb, f"[FFmpeg] {line}")
+                if not line:
+                    continue
+                if not first_frame_seen and FIRST_FRAME_MARKER in line:
+                    first_frame_seen = True
+                    detected = time.perf_counter() - FIRST_FRAME_LEAD_SEC
+                    with self._lock:
+                        if self._proc is proc:
+                            self._video_first_frame_perf = detected
+                    continue
+                # 只記錄警告與錯誤（info 等級的串流資訊與編碼統計不寫入執行紀錄）
+                if _FFMPEG_PROBLEM_RE.search(line):
+                    clean = _FFMPEG_PROBLEM_RE.sub("", line, count=1)
+                    tail_lines.append(clean)
+                    self._log(log_cb, f"[FFmpeg] {clean}")
 
         code = proc.wait()
         with self._lock:
@@ -555,7 +669,8 @@ class ScreenRecorderEngine:
                 if video_temp.is_file() and video_temp.stat().st_size > 1024:
                     rescue_path = final_out.with_name(f"{final_out.stem}_中斷保留.mp4")
                     try:
-                        shutil.move(str(video_temp), str(rescue_path))
+                        if not self._remux_to_standard_mp4(video_temp, rescue_path):
+                            shutil.move(str(video_temp), str(rescue_path))
                         saved_path = rescue_path
                         self._log(log_cb, f"已搶救意外中斷前的錄影畫面：{rescue_path.name}")
                     except Exception as exc:
@@ -657,12 +772,16 @@ class ScreenRecorderEngine:
                         self._log(log_cb, f"音訊緩衝提醒：錄影期間發生 {r.discontinuity_count} 次微小音訊中斷。")
 
                 if video_temp.is_file() and valid_recorders:
+                    with self._lock:
+                        first_frame_perf = self._video_first_frame_perf
+                    offsets = self._compute_audio_offsets(valid_recorders, video_start_perf, first_frame_perf, log_cb)
                     mux_ok, mux_err = self._mux_video_and_audio(
                         video_temp,
                         valid_recorders,
                         final_out,
                         elapsed_sec=elapsed_sec,
                         log_cb=log_cb,
+                        offsets=offsets,
                     )
                     if mux_ok:
                         self._cleanup_temp(temp_dir)
@@ -684,7 +803,9 @@ class ScreenRecorderEngine:
                 elif video_temp.is_file():
                     try:
                         final_out.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.move(str(video_temp), str(final_out))
+                        # 暫存影片為分段式 MP4，優先無損重新封裝為一般 MP4；失敗才直接搬移（分段式仍可播放）
+                        if not self._remux_to_standard_mp4(video_temp, final_out, elapsed_sec):
+                            shutil.move(str(video_temp), str(final_out))
                         self._cleanup_temp(temp_dir)
                     except Exception as move_exc:
                         self._last_saved_path = video_temp
@@ -698,7 +819,11 @@ class ScreenRecorderEngine:
                 self._last_saved_path = final_out
                 msg = f"錄影已完成並儲存至：{final_out}"
                 self._log(log_cb, msg)
-                return True, f"錄影已完成並儲存：{final_out.name}", final_out
+                ui_msg = f"錄影已完成並儲存：{final_out.name}"
+                if self._is_mostly_black(final_out, elapsed_sec):
+                    self._log(log_cb, BLACK_SCREEN_HINT)
+                    ui_msg = f"{ui_msg}。{BLACK_SCREEN_HINT}"
+                return True, ui_msg, final_out
 
             self._last_saved_path = None
             msg = "已停止錄影（未產生有效檔案，請檢視執行紀錄）。"
@@ -716,12 +841,15 @@ class ScreenRecorderEngine:
         final_out: Path,
         elapsed_sec: float = 60.0,
         log_cb: LogCallback = None,
+        offsets: Optional[List[float]] = None,
     ) -> tuple[bool, str]:
         """將視訊軌 (-c:v copy 無損) 與 1~2 條 WAV 音訊軌安全原子合成為最終 MP4。
 
         - 先輸出到同資料夾的 .muxing.mp4，確認成功後才原子替換為最終檔名。
         - 不使用 -shortest，避免單一音訊異常截斷完整影片。
         - 依錄影長度動態計算逾時，避免長時間高畫質錄影被 60 秒截斷。
+        - offsets[i]：第 i 條音軌開始收錄的時間減去畫面第一格的時間（秒）。負值代表音訊較早開始，
+          裁掉開頭多出的部分；正值代表音訊較晚開始，在開頭補上靜音，使聲音與畫面對齊。
         """
         ffmpeg = self.binary_manager.get_ffmpeg_path()
         if not ffmpeg:
@@ -735,42 +863,24 @@ class ScreenRecorderEngine:
         for wp in wav_paths:
             cmd.extend(["-i", str(wp)])
 
-        if len(wav_paths) == 1:
-            cmd.extend(
-                [
-                    "-map",
-                    "0:v:0",
-                    "-map",
-                    "1:a:0",
-                    "-c:v",
-                    "copy",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "192k",
-                    "-movflags",
-                    "+faststart",
-                ]
-            )
-        else:
-            cmd.extend(
-                [
-                    "-filter_complex",
-                    "[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0[aout]",
-                    "-map",
-                    "0:v:0",
-                    "-map",
-                    "[aout]",
-                    "-c:v",
-                    "copy",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "192k",
-                    "-movflags",
-                    "+faststart",
-                ]
-            )
+        cmd.extend(
+            [
+                "-filter_complex",
+                build_audio_sync_filter(len(wav_paths), offsets),
+                "-map",
+                "0:v:0",
+                "-map",
+                "[aout]",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-movflags",
+                "+faststart",
+            ]
+        )
         cmd.append(str(mux_tmp))
 
         # 動態逾時：至少 5 分鐘，長時間錄影自動放寬
@@ -802,6 +912,170 @@ class ScreenRecorderEngine:
             self._log(log_cb, f"音訊混流發生錯誤：{exc}")
             mux_tmp.unlink(missing_ok=True)
             return False, str(exc)
+
+    def _compute_audio_offsets(
+        self,
+        recorders: List[_WasapiWavRecorder],
+        video_start_perf: float,
+        first_frame_perf: Optional[float],
+        log_cb: LogCallback = None,
+    ) -> List[float]:
+        """計算每條音軌開始收錄時間與畫面第一格的時間差（秒），並寫入執行紀錄供排查。"""
+        if first_frame_perf is not None:
+            video_t0 = first_frame_perf
+            source = "實測第一格時間"
+        elif video_start_perf:
+            video_t0 = video_start_perf + FALLBACK_FIRST_FRAME_DELAY_SEC
+            source = "估計值"
+        else:
+            return [0.0] * len(recorders)
+
+        offsets: List[float] = []
+        notes: List[str] = []
+        for rec in recorders:
+            if rec.start_perf is None:
+                offsets.append(0.0)
+                continue
+            off = rec.start_perf - video_t0
+            offsets.append(off)
+            label = "系統聲音" if getattr(rec, "is_loopback", False) else "麥克風"
+            notes.append(f"{label} {off * 1000:+.0f} ms")
+        if notes:
+            self._log(log_cb, f"音畫同步校正（{source}）：{'、'.join(notes)}")
+        return offsets
+
+    def _remux_to_standard_mp4(self, src: Path, dst: Path, elapsed_sec: float = 60.0) -> bool:
+        """把分段式 MP4 無損（-c copy）重新封裝為一般 MP4（含 faststart），成功才原子替換為 dst。"""
+        ffmpeg = self.binary_manager.get_ffmpeg_path()
+        if not ffmpeg:
+            return False
+        tmp = dst.with_name(f"{dst.stem}.muxing.mp4")
+        cmd = [
+            str(ffmpeg), "-y", "-hide_banner", "-loglevel", "error",
+            "-i", str(src), "-map", "0", "-c", "copy", "-movflags", "+faststart", str(tmp),
+        ]
+        try:
+            res = subprocess.run(
+                cmd,
+                capture_output=True,
+                timeout=max(300, int(elapsed_sec) + 120),
+                creationflags=CREATE_NO_WINDOW,
+            )
+            if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 1024:
+                os.replace(tmp, dst)
+                src.unlink(missing_ok=True)
+                return True
+        except Exception:
+            pass
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return False
+
+    def _is_mostly_black(self, video: Path, duration_sec: float) -> bool:
+        """抽樣影片中段數個畫面，判斷是否幾乎全黑（常見於錄製受 DRM 保護的串流影片）。
+
+        只用於事後提示，不影響錄影成品；任何錯誤一律視為「不是黑畫面」。
+        """
+        ffmpeg = self.binary_manager.get_ffmpeg_path()
+        if not ffmpeg or duration_sec < 2.0:
+            return False
+        width, height = 64, 36
+        pixel_count = width * height
+        valid = 0
+        black = 0
+        for frac in BLACK_SAMPLE_POINTS:
+            ts = max(0.0, min(duration_sec * frac, duration_sec - 0.5))
+            try:
+                res = subprocess.run(
+                    [
+                        str(ffmpeg), "-v", "error", "-ss", f"{ts:.2f}", "-i", str(video),
+                        "-frames:v", "1", "-vf", f"scale={width}:{height}",
+                        "-pix_fmt", "yuv420p", "-f", "rawvideo", "-",
+                    ],
+                    capture_output=True,
+                    timeout=20,
+                    creationflags=CREATE_NO_WINDOW,
+                )
+            except Exception:
+                continue
+            luma = res.stdout[:pixel_count]
+            if res.returncode != 0 or len(luma) < pixel_count:
+                continue
+            valid += 1
+            dark_ratio = float(np.count_nonzero(np.frombuffer(luma, dtype=np.uint8) <= BLACK_LUMA_MAX)) / pixel_count
+            if dark_ratio >= BLACK_PIXEL_RATIO:
+                black += 1
+        return valid >= 3 and black >= valid * 0.8
+
+    def recover_orphan_recordings(self, captures_dirs, log_cb: LogCallback = None) -> List[Path]:
+        """啟動時救回上次程式被強制結束而殘留在 .qpm_rec_* 暫存資料夾的錄影，並清除無用暫存檔。
+
+        - 只處理最後修改時間超過 ORPHAN_MIN_AGE_SEC 的資料夾，避免動到另一個執行中程式正在寫入的錄影。
+        - 救回的影片命名為 ScreenRecord_<錄影開始時間>_中斷復原.mp4，放在原儲存資料夾。
+        - 搬移失敗（例如檔案仍被殘留的 FFmpeg 占用）時保留原資料夾，下次啟動再試。
+        """
+        recovered: List[Path] = []
+        now = time.time()
+        with self._lock:
+            active_temp = self._temp_dir
+
+        seen = set()
+        for raw_dir in captures_dirs:
+            try:
+                base_dir = Path(raw_dir).resolve()
+            except Exception:
+                continue
+            if base_dir in seen or not base_dir.is_dir():
+                continue
+            seen.add(base_dir)
+
+            # 1. 混流中斷留下的殘缺 .muxing.mp4（原始影片仍在暫存資料夾，可安全刪除）
+            for leftover in base_dir.glob("*.muxing.mp4"):
+                try:
+                    if now - leftover.stat().st_mtime > ORPHAN_MIN_AGE_SEC:
+                        leftover.unlink()
+                except Exception:
+                    pass
+
+            # 2. 殘留的錄影暫存資料夾
+            for temp_dir in base_dir.glob(f"{TEMP_DIR_PREFIX}*"):
+                if not temp_dir.is_dir():
+                    continue
+                if active_temp is not None and temp_dir.resolve() == active_temp.resolve():
+                    continue
+                try:
+                    items = list(temp_dir.iterdir())
+                    newest = max([temp_dir.stat().st_mtime] + [p.stat().st_mtime for p in items])
+                except Exception:
+                    continue
+                if now - newest < ORPHAN_MIN_AGE_SEC:
+                    continue
+
+                video = temp_dir / "video_only.mp4"
+                if video.is_file() and video.stat().st_size > 1024:
+                    started = datetime.fromtimestamp(temp_dir.stat().st_ctime)
+                    target = _unique_output_path(base_dir, "ScreenRecord", "_中斷復原.mp4", when=started)
+                    # WAV 每次寫入都會即時更新檔頭，程式被強制結束後仍可讀取，優先連同聲音一起救回
+                    wav_tracks = [
+                        SimpleNamespace(out_wav=w)
+                        for w in (temp_dir / "sys_audio.wav", temp_dir / "mic_audio.wav")
+                        if w.is_file() and w.stat().st_size > 44
+                    ]
+                    try:
+                        muxed = False
+                        if wav_tracks:
+                            muxed, _ = self._mux_video_and_audio(video, wav_tracks, target, elapsed_sec=3600.0)
+                        if not muxed and not self._remux_to_standard_mp4(video, target):
+                            shutil.move(str(video), str(target))
+                        recovered.append(target)
+                        self._log(log_cb, f"已救回上次未正常結束的錄影：{target.name}")
+                    except Exception as exc:
+                        self._log(log_cb, f"暫存錄影目前無法救回（{exc}），將於下次啟動再試：{temp_dir}")
+                        continue
+                self._cleanup_temp(temp_dir)
+        return recovered
 
     @staticmethod
     def _cleanup_temp(temp_dir: Optional[Path]) -> None:

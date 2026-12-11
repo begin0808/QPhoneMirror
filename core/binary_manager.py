@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,10 +16,22 @@ from typing import Callable, Optional
 
 import requests
 
-from config.settings import get_bin_dir, get_ffmpeg_dir, get_scrcpy_dir, get_uxplay_dir
+from config.settings import get_bin_dir, get_ffmpeg_dir, get_scrcpy_dir, get_uxplay_dir, set_hidden_attribute
 
 ProgressCallback = Optional[Callable[[float, str], None]]
 LogCallback = Optional[Callable[[str], None]]
+
+# 下載暫存檔前綴（放在 bin/ 底下並設為隱藏）
+DOWNLOAD_TEMP_PREFIX = ".qpm_dl_"
+# 暫存檔最後修改時間距今超過此秒數才視為殘留（避免刪到另一個執行中程式正在下載的檔案）
+STALE_TEMP_MIN_AGE_SEC = 300
+# 核心分段安裝用的暫存資料夾前綴：新版先解壓縮到 STAGE、舊版改名為 OLD，確認無誤後才整批替換
+STAGE_DIR_PREFIX = ".qpm_stage_"
+OLD_DIR_PREFIX = ".qpm_old_"
+
+
+class CoreInstallError(Exception):
+    """核心壓縮檔內容不完整（缺少必要執行檔）時拋出，原本的核心保持不動。"""
 
 
 @dataclass
@@ -63,6 +76,44 @@ class BinaryManager:
         self.scrcpy_dir.mkdir(parents=True, exist_ok=True)
         self.uxplay_dir.mkdir(parents=True, exist_ok=True)
         self.ffmpeg_dir.mkdir(parents=True, exist_ok=True)
+
+    def cleanup_stale_temp_files(self) -> int:
+        """清除上次下載或安裝中斷（例如程式被強制結束）殘留的暫存檔，回傳刪除數量。"""
+        candidates = list(self.bin_dir.glob(f"{DOWNLOAD_TEMP_PREFIX}*"))
+        candidates.append(self.ffmpeg_dir / "ffmpeg.exe.tmp")
+        candidates.extend(self.bin_dir.glob(f"{STAGE_DIR_PREFIX}*"))
+        now = time.time()
+        removed = 0
+
+        # 舊版備份資料夾：若替換途中程式被強制結束導致正式資料夾不見，先還原而不是刪除
+        for old_dir in self.bin_dir.glob(f"{OLD_DIR_PREFIX}*"):
+            try:
+                if not old_dir.is_dir() or now - old_dir.stat().st_mtime <= STALE_TEMP_MIN_AGE_SEC:
+                    continue
+                core_name = old_dir.name[len(OLD_DIR_PREFIX):].rsplit("_", 1)[0]
+                target = self.bin_dir / core_name
+                if core_name and (not target.exists() or not any(target.iterdir())):
+                    if target.exists():
+                        target.rmdir()
+                    os.replace(old_dir, target)
+                else:
+                    shutil.rmtree(old_dir)
+                    removed += 1
+            except Exception:
+                pass
+
+        for path in candidates:
+            try:
+                if not path.exists() or now - path.stat().st_mtime <= STALE_TEMP_MIN_AGE_SEC:
+                    continue
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+                removed += 1
+            except Exception:
+                pass
+        return removed
 
     def invalidate_cache(self) -> None:
         """清除核心檢測快取，使下次 check_status() 重新掃描磁碟。"""
@@ -208,9 +259,10 @@ class BinaryManager:
     ) -> Path:
         """串流下載檔案至 bin/ 暫存檔（避免數百 MB 載入記憶體），並依需要驗證 SHA-256。"""
         self._ensure_dirs()
-        tmp_fd, tmp_name = tempfile.mkstemp(prefix=".qpm_dl_", suffix=".zip", dir=str(self.bin_dir))
+        tmp_fd, tmp_name = tempfile.mkstemp(prefix=DOWNLOAD_TEMP_PREFIX, suffix=".zip", dir=str(self.bin_dir))
         os.close(tmp_fd)
         tmp_path = Path(tmp_name)
+        set_hidden_attribute(tmp_path)
 
         hasher = hashlib.sha256() if expected_digest.startswith("sha256:") else None
         try:
@@ -321,7 +373,7 @@ class BinaryManager:
             self._log(log_cb, "正在解壓縮檔案至 bin/scrcpy/ ...")
 
             with open(tmp_zip, "rb") as f:
-                self._extract_zip_flattened(f, self.scrcpy_dir)
+                self._install_zip_staged(f, self.scrcpy_dir, self._validate_scrcpy_dir)
 
             self.invalidate_cache()
             status = self.check_status(force=True)
@@ -551,7 +603,7 @@ class BinaryManager:
             self._log(log_cb, "正在解壓縮檔案至 bin/uxplay/ ...")
 
             with open(tmp_zip, "rb") as f:
-                self._extract_zip_flattened(f, self.uxplay_dir)
+                self._install_zip_staged(f, self.uxplay_dir, self._validate_uxplay_dir)
 
             self.invalidate_cache()
             if self.get_uxplay_path():
@@ -585,7 +637,7 @@ class BinaryManager:
         self._ensure_dirs()
         try:
             with open(zip_path, "rb") as f:
-                self._extract_zip_flattened(f, self.uxplay_dir)
+                self._install_zip_staged(f, self.uxplay_dir, self._validate_uxplay_dir)
             self.invalidate_cache()
             if self.get_uxplay_path():
                 msg = "已成功匯入 AirPlay 核心，現在可以開始投影 iPhone / iPad。"
@@ -602,6 +654,58 @@ class BinaryManager:
             msg = f"匯入壓縮檔失敗：{exc}"
             self._log(log_cb, msg)
             return False, msg
+
+    @staticmethod
+    def _validate_scrcpy_dir(stage: Path) -> Optional[str]:
+        names = {p.name.lower() for p in stage.rglob("*") if p.is_file()}
+        missing = [n for n in ("scrcpy.exe", "adb.exe") if n not in names]
+        return f"壓縮檔內缺少 {', '.join(missing)}，已保留原本的核心。" if missing else None
+
+    @staticmethod
+    def _validate_uxplay_dir(stage: Path) -> Optional[str]:
+        for p in stage.rglob("*.exe"):
+            low = p.name.lower()
+            if "uxplay" in low and "unins" not in low:
+                return None
+        return "壓縮檔內找不到 UxPlay 執行檔，已保留原本的核心。"
+
+    @classmethod
+    def _install_zip_staged(
+        cls,
+        file_obj,
+        dest_dir: Path,
+        validator: Callable[[Path], Optional[str]],
+    ) -> None:
+        """先解壓縮到同層暫存資料夾並驗證，完整無誤後才整批替換 dest_dir。
+
+        - 驗證失敗：原核心完全不動，拋出 CoreInstallError。
+        - 舊核心仍在執行（資料夾被占用）：重新命名會拋出 PermissionError，原核心保持完整。
+        - 不會出現新舊版本檔案混雜的半套核心。
+        """
+        parent = dest_dir.parent
+        parent.mkdir(parents=True, exist_ok=True)
+        stage = Path(tempfile.mkdtemp(prefix=STAGE_DIR_PREFIX, dir=str(parent)))
+        try:
+            cls._extract_zip_flattened(file_obj, stage)
+            problem = validator(stage)
+            if problem:
+                raise CoreInstallError(problem)
+
+            backup: Optional[Path] = None
+            if dest_dir.exists():
+                backup = parent / f"{OLD_DIR_PREFIX}{dest_dir.name}_{int(time.time() * 1000)}"
+                os.replace(dest_dir, backup)
+            try:
+                os.replace(stage, dest_dir)
+            except Exception:
+                if backup is not None:
+                    os.replace(backup, dest_dir)
+                raise
+            if backup is not None:
+                shutil.rmtree(backup, ignore_errors=True)
+        finally:
+            if stage.exists():
+                shutil.rmtree(stage, ignore_errors=True)
 
     @staticmethod
     def _extract_zip_flattened(file_obj, dest_dir: Path) -> None:

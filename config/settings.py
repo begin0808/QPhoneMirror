@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 APP_NAME = "QPhoneMirror"
-APP_VERSION = "V20261124"
+APP_VERSION = "V20261211"
 COPYRIGHT_YEAR = "2026"
 STUDIO_NAME = "Studio0808 智造實驗室"
 STUDIO_URL = "https://begin0808.github.io/studio0808/"
@@ -52,6 +52,22 @@ def get_default_captures_dir() -> Path:
 def get_settings_path() -> Path:
     """設定檔 settings.json 的存放路徑。"""
     return get_app_dir() / "config" / "settings.json"
+
+
+def set_hidden_attribute(target: Path) -> None:
+    """在 Windows 上為檔案或資料夾加上「隱藏」屬性（檔名以點開頭在 Windows 並不會自動隱藏）。"""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        file_attribute_hidden = 0x2
+        attrs = ctypes.windll.kernel32.GetFileAttributesW(str(target))
+        if attrs == -1:
+            return
+        ctypes.windll.kernel32.SetFileAttributesW(str(target), attrs | file_attribute_hidden)
+    except Exception:
+        pass
 
 
 def is_dir_writable(target_dir: Path) -> bool:
