@@ -16,6 +16,7 @@ from typing import Callable, Optional
 
 import requests
 
+from config.i18n import tr
 from config.settings import get_bin_dir, get_ffmpeg_dir, get_scrcpy_dir, get_uxplay_dir, set_hidden_attribute
 
 ProgressCallback = Optional[Callable[[float, str], None]]
@@ -203,24 +204,24 @@ class BinaryManager:
         recorder_ready = bool(ffmpeg)
 
         if android_ready:
-            android_msg = "Android 核心 (Scrcpy + ADB) 已就緒"
+            android_msg = tr("Android 核心 (Scrcpy + ADB) 已就緒")
         else:
             missing = []
             if not scrcpy:
                 missing.append("scrcpy.exe")
             if not adb:
                 missing.append("adb.exe")
-            android_msg = f"尚未安裝 Android 核心（缺少 {', '.join(missing)}），點選即可自動下載"
+            android_msg = tr("尚未安裝 Android 核心（缺少 {files}），點選即可自動下載", files=", ".join(missing))
 
         if ios_ready:
-            ios_msg = "iPhone AirPlay 核心 (UxPlay) 已就緒"
+            ios_msg = tr("iPhone AirPlay 核心 (UxPlay) 已就緒")
         else:
-            ios_msg = "尚未安裝 iPhone AirPlay 核心，點選即可一鍵下載"
+            ios_msg = tr("尚未安裝 iPhone AirPlay 核心，點選即可一鍵下載")
 
         if recorder_ready:
-            recorder_msg = "電腦螢幕錄影核心 (FFmpeg) 已就緒"
+            recorder_msg = tr("電腦螢幕錄影核心 (FFmpeg) 已就緒")
         else:
-            recorder_msg = "尚未安裝 FFmpeg 錄影核心，點選即可自動下載"
+            recorder_msg = tr("尚未安裝 FFmpeg 錄影核心，點選即可自動下載")
 
         status = EngineBinaryStatus(
             android_ready=android_ready,
@@ -243,9 +244,9 @@ class BinaryManager:
             reset_raw = resp.headers.get("X-RateLimit-Reset", "")
             try:
                 reset_dt = datetime.fromtimestamp(int(reset_raw))
-                return f"GitHub 暫時限制查詢次數，將於 {reset_dt.strftime('%H:%M')} 後恢復（正在自動切換備援載點）。"
+                return tr("GitHub 暫時限制查詢次數，將於 {time} 後恢復（正在自動切換備援載點）。", time=reset_dt.strftime("%H:%M"))
             except Exception:
-                return "GitHub 暫時限制查詢次數（正在自動切換備援載點）。"
+                return tr("GitHub 暫時限制查詢次數（正在自動切換備援載點）。")
         return None
 
     def _stream_download_to_temp(
@@ -288,13 +289,13 @@ class BinaryManager:
                         ratio = progress_start + progress_span * min(downloaded / total_size, 1.0)
                         mb_done = downloaded / (1024 * 1024)
                         mb_total = total_size / (1024 * 1024)
-                        self._emit(progress_cb, ratio, f"下載中 {mb_done:.1f} / {mb_total:.1f} MB...")
+                        self._emit(progress_cb, ratio, tr("下載中 {done} / {total} MB...", done=f"{mb_done:.1f}", total=f"{mb_total:.1f}"))
 
             if hasher is not None:
                 expected_hex = expected_digest.split(":", 1)[1].strip().lower()
                 actual_hex = hasher.hexdigest().lower()
                 if expected_hex and actual_hex != expected_hex:
-                    raise ValueError("檔案完整性驗證失敗（SHA-256 不符），請重新下載。")
+                    raise ValueError(tr("檔案完整性驗證失敗（SHA-256 不符），請重新下載。"))
             return tmp_path
         except Exception:
             tmp_path.unlink(missing_ok=True)
@@ -309,8 +310,8 @@ class BinaryManager:
         self._ensure_dirs()
         tmp_zip: Optional[Path] = None
         try:
-            self._emit(progress_cb, 0.05, "正在向 GitHub 查詢最新版 Scrcpy 核心...")
-            self._log(log_cb, "正在查詢 Genymobile/scrcpy 最新正式版...")
+            self._emit(progress_cb, 0.05, tr("正在向 GitHub 查詢最新版 Scrcpy 核心..."))
+            self._log(log_cb, tr("正在查詢 Genymobile/scrcpy 最新正式版..."))
 
             download_url = ""
             asset_name = ""
@@ -337,7 +338,7 @@ class BinaryManager:
                             expected_digest = str(asset.get("digest", "") or "")
                             break
             except Exception as api_exc:
-                self._log(log_cb, f"GitHub API 查詢受限或逾時（{api_exc}），改用直連備援網址...")
+                self._log(log_cb, tr("GitHub API 查詢受限或逾時（{error}），改用直連備援網址...", error=api_exc))
 
             # 免 API 限流備援：透過 /releases/latest 網頁轉址取得版號並直接組出下載連結
             if not download_url:
@@ -354,12 +355,12 @@ class BinaryManager:
                     download_url = f"https://github.com/Genymobile/scrcpy/releases/download/{tag}/{asset_name}"
 
             if not download_url:
-                msg = "找不到適用於 Windows 64 位元的 Scrcpy 壓縮檔，請稍後再試。"
+                msg = tr("找不到適用於 Windows 64 位元的 Scrcpy 壓縮檔，請稍後再試。")
                 self._log(log_cb, msg)
                 return False, msg
 
-            self._log(log_cb, f"開始下載 {asset_name} ({tag})...")
-            self._emit(progress_cb, 0.12, f"正在下載 {asset_name}...")
+            self._log(log_cb, tr("開始下載 {name} ({version})...", name=asset_name, version=tag))
+            self._emit(progress_cb, 0.12, tr("正在下載 {name}...", name=asset_name))
 
             tmp_zip = self._stream_download_to_temp(
                 download_url,
@@ -370,8 +371,8 @@ class BinaryManager:
                 progress_cb=progress_cb,
             )
 
-            self._emit(progress_cb, 0.85, "正在解壓縮 Scrcpy 與 ADB 核心檔案...")
-            self._log(log_cb, "正在解壓縮檔案至 bin/scrcpy/ ...")
+            self._emit(progress_cb, 0.85, tr("正在解壓縮 Scrcpy 與 ADB 核心檔案..."))
+            self._log(log_cb, tr("正在解壓縮檔案至 {folder} ...", folder="bin/scrcpy/"))
 
             with open(tmp_zip, "rb") as f:
                 self._install_zip_staged(f, self.scrcpy_dir, self._validate_scrcpy_dir)
@@ -379,25 +380,25 @@ class BinaryManager:
             self.invalidate_cache()
             status = self.check_status(force=True)
             if status.android_ready:
-                self._emit(progress_cb, 1.0, f"Scrcpy {tag} 安裝完成！")
-                msg = f"Android 核心 Scrcpy {tag}（含 ADB）已自動安裝完成。"
+                self._emit(progress_cb, 1.0, tr("Scrcpy {version} 安裝完成！", version=tag))
+                msg = tr("Android 核心 Scrcpy {version}（含 ADB）已自動安裝完成。", version=tag)
                 self._log(log_cb, msg)
                 return True, msg
 
-            msg = "解壓縮完成，但未在資料夾中找到 scrcpy.exe / adb.exe。"
+            msg = tr("解壓縮完成，但未在資料夾中找到 scrcpy.exe / adb.exe。")
             self._log(log_cb, msg)
             return False, msg
 
         except PermissionError as exc:
-            msg = "部分核心檔案正在執行中，請先停止所有安卓投影視窗後再重新安裝。"
-            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
+            msg = tr("部分核心檔案正在執行中，請先停止所有安卓投影視窗後再重新安裝。")
+            self._log(log_cb, tr("{message}（系統訊息：{error}）", message=msg, error=exc))
             return False, msg
         except requests.RequestException as exc:
-            msg = f"網路連線失敗，無法自動下載 Scrcpy：{exc}"
+            msg = tr("網路連線失敗，無法自動下載 Scrcpy：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
         except Exception as exc:
-            msg = f"自動安裝 Scrcpy 時發生錯誤：{exc}"
+            msg = tr("自動安裝 Scrcpy 時發生錯誤：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
         finally:
@@ -413,8 +414,8 @@ class BinaryManager:
         self._ensure_dirs()
         tmp_zip: Optional[Path] = None
         try:
-            self._emit(progress_cb, 0.05, "正在查詢最新版 FFmpeg 錄影核心...")
-            self._log(log_cb, "正在查詢 BtbN/FFmpeg-Builds 最新 Windows 64 位元穩定版...")
+            self._emit(progress_cb, 0.05, tr("正在查詢最新版 FFmpeg 錄影核心..."))
+            self._log(log_cb, tr("正在查詢 BtbN/FFmpeg-Builds 最新 Windows 64 位元穩定版..."))
 
             download_url = ""
             asset_name = "ffmpeg-win64-gpl.zip"
@@ -464,10 +465,10 @@ class BinaryManager:
                 download_url = self.FFMPEG_FALLBACK_URL
                 asset_name = "ffmpeg-release-essentials.zip"
                 expected_digest = ""
-                self._log(log_cb, "改用 gyan.dev 官方備援載點下載 FFmpeg...")
+                self._log(log_cb, tr("改用 gyan.dev 官方備援載點下載 FFmpeg..."))
 
-            self._log(log_cb, f"開始下載 {asset_name} ...")
-            self._emit(progress_cb, 0.12, f"正在下載 {asset_name}...")
+            self._log(log_cb, tr("開始下載 {name} ...", name=asset_name))
+            self._emit(progress_cb, 0.12, tr("正在下載 {name}...", name=asset_name))
 
             tmp_zip = self._stream_download_to_temp(
                 download_url,
@@ -478,8 +479,8 @@ class BinaryManager:
                 progress_cb=progress_cb,
             )
 
-            self._emit(progress_cb, 0.88, "正在提取 ffmpeg.exe 至 bin/ffmpeg/ ...")
-            self._log(log_cb, "正在從壓縮檔僅提取 ffmpeg.exe...")
+            self._emit(progress_cb, 0.88, tr("正在提取 ffmpeg.exe 至 bin/ffmpeg/ ..."))
+            self._log(log_cb, tr("正在從壓縮檔僅提取 ffmpeg.exe..."))
 
             extracted = False
             target_exe = self.ffmpeg_dir / "ffmpeg.exe"
@@ -497,25 +498,25 @@ class BinaryManager:
 
             self.invalidate_cache()
             if extracted and target_exe.is_file():
-                self._emit(progress_cb, 1.0, "FFmpeg 錄影核心安裝完成！")
-                msg = "電腦螢幕錄影核心 (FFmpeg) 已安裝完成，可立即開始高畫質錄影。"
+                self._emit(progress_cb, 1.0, tr("FFmpeg 錄影核心安裝完成！"))
+                msg = tr("電腦螢幕錄影核心 (FFmpeg) 已安裝完成，可立即開始高畫質錄影。")
                 self._log(log_cb, msg)
                 return True, msg
 
-            msg = "壓縮檔內找不到 ffmpeg.exe，請稍後再試。"
+            msg = tr("壓縮檔內找不到 ffmpeg.exe，請稍後再試。")
             self._log(log_cb, msg)
             return False, msg
 
         except PermissionError as exc:
-            msg = "ffmpeg.exe 目前正在執行中，請先停止錄影後再重新安裝。"
-            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
+            msg = tr("ffmpeg.exe 目前正在執行中，請先停止錄影後再重新安裝。")
+            self._log(log_cb, tr("{message}（系統訊息：{error}）", message=msg, error=exc))
             return False, msg
         except requests.RequestException as exc:
-            msg = f"網路連線失敗，無法自動下載 FFmpeg：{exc}"
+            msg = tr("網路連線失敗，無法自動下載 FFmpeg：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
         except Exception as exc:
-            msg = f"自動安裝 FFmpeg 時發生錯誤：{exc}"
+            msg = tr("自動安裝 FFmpeg 時發生錯誤：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
         finally:
@@ -532,8 +533,8 @@ class BinaryManager:
         self._ensure_dirs()
         tmp_zip: Optional[Path] = None
         try:
-            self._emit(progress_cb, 0.05, "正在向 GitHub 查詢最新版 Windows AirPlay 核心...")
-            self._log(log_cb, "正在查詢 leapbtw/uxplay-windows 最新攜帶版...")
+            self._emit(progress_cb, 0.05, tr("正在向 GitHub 查詢最新版 Windows AirPlay 核心..."))
+            self._log(log_cb, tr("正在查詢 leapbtw/uxplay-windows 最新攜帶版..."))
 
             download_url = ""
             asset_name = "uxplay-windows.zip"
@@ -580,7 +581,7 @@ class BinaryManager:
                                 expected_digest = str(found.get("digest", "") or "")
                                 break
             except Exception as api_exc:
-                self._log(log_cb, f"GitHub API 查詢受限或逾時（{api_exc}），改用直連備援載點...")
+                self._log(log_cb, tr("GitHub API 查詢受限或逾時（{error}），改用直連備援網址...", error=api_exc))
 
             # 免 API 限流備援：直接使用官方 releases/latest/download/uxplay-windows.zip
             if not download_url:
@@ -588,8 +589,8 @@ class BinaryManager:
                 asset_name = "uxplay-windows.zip"
                 expected_digest = ""
 
-            self._log(log_cb, f"開始下載 {asset_name} ({tag})...")
-            self._emit(progress_cb, 0.10, f"正在下載 {asset_name}...")
+            self._log(log_cb, tr("開始下載 {name} ({version})...", name=asset_name, version=tag))
+            self._emit(progress_cb, 0.10, tr("正在下載 {name}...", name=asset_name))
 
             tmp_zip = self._stream_download_to_temp(
                 download_url,
@@ -600,33 +601,33 @@ class BinaryManager:
                 progress_cb=progress_cb,
             )
 
-            self._emit(progress_cb, 0.88, "正在解壓縮 AirPlay 核心檔案至 bin/uxplay/ ...")
-            self._log(log_cb, "正在解壓縮檔案至 bin/uxplay/ ...")
+            self._emit(progress_cb, 0.88, tr("正在解壓縮 AirPlay 核心檔案至 bin/uxplay/ ..."))
+            self._log(log_cb, tr("正在解壓縮檔案至 {folder} ...", folder="bin/uxplay/"))
 
             with open(tmp_zip, "rb") as f:
                 self._install_zip_staged(f, self.uxplay_dir, self._validate_uxplay_dir)
 
             self.invalidate_cache()
             if self.get_uxplay_path():
-                self._emit(progress_cb, 1.0, f"AirPlay 核心 ({tag}) 安裝完成！")
-                msg = f"蘋果 AirPlay 核心 ({tag}) 已自動安裝完成（內建 mDNS，免額外安裝 Bonjour）。"
+                self._emit(progress_cb, 1.0, tr("AirPlay 核心 ({version}) 安裝完成！", version=tag))
+                msg = tr("蘋果 AirPlay 核心 ({version}) 已自動安裝完成（內建 mDNS，免額外安裝 Bonjour）。", version=tag)
                 self._log(log_cb, msg)
                 return True, msg
 
-            msg = "解壓縮完成但未在資料夾中找到 UxPlay 執行檔，請檢視 bin/uxplay/。"
+            msg = tr("解壓縮完成但未在資料夾中找到 UxPlay 執行檔，請檢視 bin/uxplay/。")
             self._log(log_cb, msg)
             return False, msg
 
         except PermissionError as exc:
-            msg = "AirPlay 核心正在執行中，請先停止 AirPlay 接收器後再重新安裝。"
-            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
+            msg = tr("AirPlay 核心正在執行中，請先停止 AirPlay 接收器後再重新安裝。")
+            self._log(log_cb, tr("{message}（系統訊息：{error}）", message=msg, error=exc))
             return False, msg
         except requests.RequestException as exc:
-            msg = f"網路連線失敗，無法自動下載 AirPlay 核心：{exc}"
+            msg = tr("網路連線失敗，無法自動下載 AirPlay 核心：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
         except Exception as exc:
-            msg = f"自動安裝 AirPlay 核心時發生錯誤：{exc}"
+            msg = tr("自動安裝 AirPlay 核心時發生錯誤：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
         finally:
@@ -641,18 +642,18 @@ class BinaryManager:
                 self._install_zip_staged(f, self.uxplay_dir, self._validate_uxplay_dir)
             self.invalidate_cache()
             if self.get_uxplay_path():
-                msg = "已成功匯入 AirPlay 核心，現在可以開始投影 iPhone / iPad。"
+                msg = tr("已成功匯入 AirPlay 核心，現在可以開始投影 iPhone / iPad。")
                 self._log(log_cb, msg)
                 return True, msg
-            msg = "壓縮檔內找不到 UxPlay 執行檔，請確認選擇的檔案是否正確。"
+            msg = tr("壓縮檔內找不到 UxPlay 執行檔，請確認選擇的檔案是否正確。")
             self._log(log_cb, msg)
             return False, msg
         except PermissionError as exc:
-            msg = "AirPlay 核心檔案正在執行中，請先關閉 AirPlay 接收器後再重新匯入。"
-            self._log(log_cb, f"{msg}（系統訊息：{exc}）")
+            msg = tr("AirPlay 核心檔案正在執行中，請先關閉 AirPlay 接收器後再重新匯入。")
+            self._log(log_cb, tr("{message}（系統訊息：{error}）", message=msg, error=exc))
             return False, msg
         except Exception as exc:
-            msg = f"匯入壓縮檔失敗：{exc}"
+            msg = tr("匯入壓縮檔失敗：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
 
@@ -660,7 +661,7 @@ class BinaryManager:
     def _validate_scrcpy_dir(stage: Path) -> Optional[str]:
         names = {p.name.lower() for p in stage.rglob("*") if p.is_file()}
         missing = [n for n in ("scrcpy.exe", "adb.exe") if n not in names]
-        return f"壓縮檔內缺少 {', '.join(missing)}，已保留原本的核心。" if missing else None
+        return tr("壓縮檔內缺少 {files}，已保留原本的核心。", files=", ".join(missing)) if missing else None
 
     @staticmethod
     def _validate_uxplay_dir(stage: Path) -> Optional[str]:
@@ -668,7 +669,7 @@ class BinaryManager:
             low = p.name.lower()
             if "uxplay" in low and "unins" not in low:
                 return None
-        return "壓縮檔內找不到 UxPlay 執行檔，已保留原本的核心。"
+        return tr("壓縮檔內找不到 UxPlay 執行檔，已保留原本的核心。")
 
     @classmethod
     def _install_zip_staged(

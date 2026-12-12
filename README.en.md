@@ -9,13 +9,12 @@
 
 **QPhoneMirror** is a **free, open-source, portable (no installation)** Windows app for mirroring Android phones and iPhones/iPads to your PC and for recording your PC screen in high quality.
 
-> **Note:** the app interface is in **Traditional Chinese (Taiwan)** only. Button names below are quoted in Chinese with an English translation so you can find them in the app.
-
 - **Completely free, no ads, no watermark, nothing to install on the phone**
-- **One-click core download**: on first use, each feature downloads its official open-source core (Scrcpy / UxPlay / FFmpeg) from GitHub; after that it works fully offline. You can later update each core from **「更新核心」(Update cores)** in the lower-left corner.
+- **One-click core download**: on first use, each feature downloads its official open-source core (Scrcpy / UxPlay / FFmpeg) from GitHub; after that it works fully offline. You can later update each core with **Update** in the lower-left corner.
+- **English and Traditional Chinese interface**: follows your Windows display language on first launch; change it under **Theme & Language** in the lower-left corner (applies after a restart)
 - **Three high-contrast themes, switchable instantly**: Sakura Mint, Forest Oat and Starry Night (all buttons and text meet WCAG contrast ≥ 4.5:1)
 
-![QPhoneMirror theme showcase](assets/screenshots/07_themes_showcase.png)
+![QPhoneMirror theme showcase](assets/screenshots/en/07_themes_showcase.png)
 
 ---
 
@@ -23,9 +22,9 @@
 
 | Android mirroring (USB + Wi-Fi) | Apple AirPlay (one-click core, no Bonjour needed) |
 | :---: | :---: |
-| ![Android mirroring](assets/screenshots/01_android_mirror.png) | ![Apple AirPlay](assets/screenshots/02_ios_airplay.png) |
+| ![Android mirroring](assets/screenshots/en/01_android_mirror.png) | ![Apple AirPlay](assets/screenshots/en/02_ios_airplay.png) |
 | **PC screen recording (system audio + microphone)** | **Built-in 9-chapter user guide (copyable text)** |
-| ![Screen recorder](assets/screenshots/03_screen_recorder.png) | ![User guide](assets/screenshots/04_user_guide.png) |
+| ![Screen recorder](assets/screenshots/en/03_screen_recorder.png) | ![User guide](assets/screenshots/en/04_user_guide.png) |
 
 ---
 
@@ -63,8 +62,8 @@
 ### Users (portable build, no Python required)
 1. Download the latest `QPhoneMirror_Vxxxxxxxx_Win64_Portable.zip` from the [Releases page](https://github.com/begin0808/QPhoneMirror/releases).
 2. Extract it to any folder (for example `D:\Tools\QPhoneMirror`) and double-click `QPhoneMirror.exe`.
-3. The first time you use each tab, click **「一鍵下載並安裝核心」(One-click download & install core)** at the top to set it up automatically.
-4. To switch to the latest official core later, click **「更新核心」(Update cores)** in the lower-left corner and update each core individually; if a download fails, your current core is kept unchanged.
+3. The first time you use each tab, click **Download & Install** at the top to set it up automatically.
+4. To switch to the latest official core later, click **Update** in the lower-left corner and update each core individually; if a download fails, your current core is kept unchanged.
 
 > **About the Windows Defender SmartScreen prompt**
 > This personal open-source project does not use a commercial code-signing certificate, so the first launch of `QPhoneMirror.exe` may show a blue "Windows protected your PC" prompt.
@@ -103,9 +102,14 @@ QPhoneMirror/
 ├── build_exe.py                 # One-click PyInstaller build (clean venv, version stamping, .zip and SHA-256)
 ├── requirements.txt             # Python dependencies (pinned to tested versions)
 ├── README_使用說明.txt           # Offline plain-text guide shipped with the portable build (Chinese)
+├── README_English.txt           # Offline plain-text guide shipped with the portable build (English)
 ├── config/
+│   ├── i18n.py                  # Interface language detection and the tr() helper
+│   ├── locale_en.py             # English UI strings and the English user guide
 │   ├── settings.py              # Path resolution, save-folder fallback and atomic settings storage
 │   └── themes.py                # The three high-contrast color themes
+├── tools/
+│   └── check_i18n.py            # Checks that every UI string has an English translation
 ├── core/
 │   ├── binary_manager.py        # Scrcpy / UxPlay / FFmpeg detection, download, SHA-256 check, staged install, Zip Slip protection
 │   ├── android_engine.py        # ADB devices, Wi-Fi pairing, Scrcpy mirroring, safe file transfer, graceful shutdown
@@ -136,12 +140,12 @@ QPhoneMirror/
 - **Recommended habits**:
   1. **Turn it off after use**: switch USB debugging off when you are not mirroring to avoid these warnings, and turn it back on when you use QPhoneMirror (it takes seconds, needs no restart, and your computer's authorization is kept).
   2. **Away from home**: only choose "Always allow from this computer" on **your own computer**; charge with your own charger or power bank rather than unknown public USB ports; turn off wireless debugging on public Wi-Fi. If you have authorized someone else's computer, use **Revoke USB debugging authorizations** in Developer options.
-  3. **No-USB-debugging alternative**: to simply show your screen, use **「開啟無線投影接收」(Open wireless display receiver, Miracast / Smart View)** at the bottom of the Android tab.
+  3. **No-USB-debugging alternative**: to simply show your screen, use **Open Wireless Display** (Miracast / Smart View) at the bottom of the Android tab.
 
 ### Q2: Why can't the PC find my Android phone, or why does Wi-Fi fail to connect?
 - **Not detected over USB**: make sure the cable supports data (not a charge-only cable), USB debugging is on, and you tapped "Allow" on the phone.
 - **Wi-Fi fails**: make sure the phone and PC are on the same Wi-Fi network and Windows Firewall is not blocking QPhoneMirror.
-- **Details**: click **「檢視執行紀錄」(View log)** in the lower-left corner to see full connection and error details.
+- **Details**: click **View Log** in the lower-left corner to see full connection and error details.
 
 ### Q3: Why do recordings of Netflix and other streaming services have sound but a black picture?
 - **This is expected, not a bug**: video on Netflix, Disney+, Apple TV+ and similar services is protected by DRM. Windows renders it through a protected video path, so every screen recorder (including OBS and Xbox Game Bar) captures a black picture.
@@ -169,4 +173,4 @@ QPhoneMirror's own source code is released under the **[MIT License](LICENSE)**.
 
 - **Studio**: [Studio0808 智造實驗室](https://begin0808.github.io/studio0808/)
 - **Facebook**: [https://www.facebook.com/begin.li.1/](https://www.facebook.com/begin.li.1/)
-- **Bug reports and suggestions**: please open a [GitHub Issue](https://github.com/begin0808/QPhoneMirror/issues). For connection or recording problems, click **「檢視執行紀錄」→「複製全部」(View log → Copy all)** in the lower-left corner of the app and paste the log into your issue.
+- **Bug reports and suggestions**: please open a [GitHub Issue](https://github.com/begin0808/QPhoneMirror/issues). For connection or recording problems, click **View Log → Copy All** in the lower-left corner of the app and paste the log into your issue.

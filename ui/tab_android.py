@@ -10,26 +10,29 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import customtkinter as ctk
 
+from config.i18n import tr
 from config.settings import SettingsManager, resolve_captures_dir
 from config.themes import CORNER_BADGE, CORNER_BTN, CORNER_CARD, CORNER_INPUT, FONT_FAMILY
 from core.android_engine import AndroidDevice, AndroidEngine, MirrorOptions
 from core.binary_manager import BinaryManager
 from core.miracast_helper import open_windows_wireless_display
+from ui.components.auto_wrap import enable_auto_wrap
 from ui.components.clean_option_menu import CleanOptionMenu
 
-RES_LABEL_TO_KEY = {
-    "1080p 流暢（推薦）": "1080p",
-    "原始超清畫質": "original",
-    "720p 輕量": "720p",
-}
-RES_KEY_TO_LABEL = {v: k for k, v in RES_LABEL_TO_KEY.items()}
+# (設定值, 中文顯示名稱)；顯示名稱於建立介面時才經 tr() 轉為目前語言
+RES_OPTIONS = (
+    ("1080p", "1080p 流暢（推薦）"),
+    ("original", "原始超清畫質"),
+    ("720p", "720p 輕量"),
+)
 
-BITRATE_LABEL_TO_KEY = {
-    "8M 標準清晰": "8M",
-    "16M 極致畫質": "16M",
-    "4M 輕量流暢": "4M",
-}
-BITRATE_KEY_TO_LABEL = {v: k for k, v in BITRATE_LABEL_TO_KEY.items()}
+BITRATE_OPTIONS = (
+    ("8M", "8M 標準清晰"),
+    ("16M", "16M 極致畫質"),
+    ("4M", "4M 輕量流暢"),
+)
+
+NO_DEVICE_LABEL = "（尚未偵測到手機）"
 
 REMOTE_KEYS: List[Tuple[str, int]] = [
     ("返回", 4),
@@ -77,6 +80,11 @@ class AndroidTab(ctk.CTkScrollableFrame):
         self._wifi_busy = False
         self._remote_buttons: List[ctk.CTkButton] = []
 
+        self._res_label_to_key = {tr(label): key for key, label in RES_OPTIONS}
+        self._res_key_to_label = {key: tr(label) for key, label in RES_OPTIONS}
+        self._br_label_to_key = {tr(label): key for key, label in BITRATE_OPTIONS}
+        self._br_key_to_label = {key: tr(label) for key, label in BITRATE_OPTIONS}
+
         self._build_ui()
         self.apply_theme(theme)
         self.refresh_core_banner()
@@ -104,7 +112,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
         # 標題貼齊頂部，與左側 QPhoneMirror 齊平，消除多餘上方留白
         self.title_lbl = ctk.CTkLabel(
             self,
-            text="安卓手機投影",
+            text=tr("安卓手機投影"),
             font=(FONT_FAMILY, 19, "bold"),
             anchor="w",
         )
@@ -112,12 +120,13 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.subtitle_lbl = ctk.CTkLabel(
             self,
-            text="支援各品牌 Android 手機與平板，手機不須額外安裝程式，並可直接用電腦滑鼠與鍵盤操作手機。",
+            text=tr("支援各品牌 Android 手機與平板，手機不須額外安裝程式，並可直接用電腦滑鼠與鍵盤操作手機。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=730,
             justify="left",
         )
+        enable_auto_wrap(self.subtitle_lbl)
         self.subtitle_lbl.pack(fill="x", padx=12, pady=(0, 8))
 
         # ── 卡片 0：首次使用核心自動下載引導卡（右側橫排按鈕，節省一列空間，就緒後自動隱藏） ──
@@ -131,7 +140,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.core_title = ctk.CTkLabel(
             core_text_col,
-            text="首次使用：尚未安裝 Android 投影核心（Scrcpy + ADB）",
+            text=tr("首次使用：尚未安裝 Android 投影核心（Scrcpy + ADB）"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -139,7 +148,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.core_desc = ctk.CTkLabel(
             core_text_col,
-            text="按下右側按鈕，將自動從 GitHub 官方下載並解壓縮至 bin/scrcpy 資料夾，全程約需 10 秒。",
+            text=tr("按下右側按鈕，將自動從 GitHub 官方下載並解壓縮至 bin/scrcpy 資料夾，全程約需 10 秒。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=520,
@@ -149,7 +158,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.download_btn = ctk.CTkButton(
             core_main_row,
-            text="一鍵下載並安裝核心",
+            text=tr("一鍵下載並安裝核心"),
             width=152,
             height=34,
             corner_radius=CORNER_BTN,
@@ -176,7 +185,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.conn_header = ctk.CTkLabel(
             conn_top,
-            text="步驟 1：選擇或連接安卓手機",
+            text=tr("步驟 1：選擇或連接安卓手機"),
             font=(FONT_FAMILY, 14, "bold"),
             anchor="w",
         )
@@ -184,7 +193,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sw_auto_detect = ctk.CTkSwitch(
             conn_top,
-            text="自動感應手機連線",
+            text=tr("自動感應手機連線"),
             font=(FONT_FAMILY, 12, "bold"),
             command=self._on_auto_detect_toggled,
         )
@@ -197,22 +206,23 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.device_status_lbl = ctk.CTkLabel(
             self.device_bubble,
-            text="準備就緒！請接上 USB 傳輸線，或使用下方 Wi-Fi 無線連線。",
+            text=tr("準備就緒！請接上 USB 傳輸線，或使用下方 Wi-Fi 無線連線。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=700,
             justify="left",
         )
+        enable_auto_wrap(self.device_status_lbl)
         self.device_status_lbl.pack(fill="x", padx=10, pady=6)
 
         dev_row = ctk.CTkFrame(self.conn_card, fg_color="transparent")
         dev_row.pack(fill="x", padx=14, pady=(0, 6))
 
-        self.device_var = ctk.StringVar(value="（尚未偵測到手機）")
+        self.device_var = ctk.StringVar(value=tr(NO_DEVICE_LABEL))
         self.device_menu = CleanOptionMenu(
             dev_row,
             variable=self.device_var,
-            values=["（尚未偵測到手機）"],
+            values=[tr(NO_DEVICE_LABEL)],
             height=34,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -222,7 +232,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.scan_btn = ctk.CTkButton(
             dev_row,
-            text="掃描手機",
+            text=tr("掃描手機"),
             width=94,
             height=34,
             corner_radius=CORNER_BTN,
@@ -233,7 +243,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.to_wifi_btn = ctk.CTkButton(
             dev_row,
-            text="插線轉無線",
+            text=tr("插線轉無線"),
             width=102,
             height=34,
             corner_radius=CORNER_BTN,
@@ -247,14 +257,14 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.wifi_lbl = ctk.CTkLabel(
             wifi_row,
-            text="Wi-Fi 重連：",
+            text=tr("Wi-Fi 重連："),
             font=(FONT_FAMILY, 12),
         )
         self.wifi_lbl.pack(side="left", padx=(0, 6))
 
         self.ip_entry = ctk.CTkEntry(
             wifi_row,
-            placeholder_text="輸入手機 IP 或 IP:連接埠（如 192.168.1.105）",
+            placeholder_text=tr("輸入手機 IP 或 IP:連接埠（如 192.168.1.105）"),
             height=32,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -266,7 +276,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.wifi_connect_btn = ctk.CTkButton(
             wifi_row,
-            text="連線 Wi-Fi",
+            text=tr("連線 Wi-Fi"),
             width=88,
             height=32,
             corner_radius=CORNER_BTN,
@@ -277,7 +287,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.wifi_disconnect_btn = ctk.CTkButton(
             wifi_row,
-            text="中斷無線",
+            text=tr("中斷無線"),
             width=76,
             height=32,
             corner_radius=CORNER_BTN,
@@ -288,7 +298,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.pair_toggle_btn = ctk.CTkButton(
             wifi_row,
-            text="免插線配對碼設定",
+            text=tr("免插線配對碼設定"),
             width=120,
             height=32,
             corner_radius=CORNER_BTN,
@@ -302,12 +312,13 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.pair_hint_lbl = ctk.CTkLabel(
             self.pair_panel,
-            text="免插線無線配對（Android 11 以上）：請於手機「開發人員選項 → 無線偵錯 → 使用配對碼配對裝置」取得資訊",
+            text=tr("免插線無線配對（Android 11 以上）：請於手機「開發人員選項 → 無線偵錯 → 使用配對碼配對裝置」取得資訊"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=690,
             justify="left",
         )
+        enable_auto_wrap(self.pair_hint_lbl)
         self.pair_hint_lbl.pack(fill="x", padx=10, pady=(6, 6))
 
         pair_input_row = ctk.CTkFrame(self.pair_panel, fg_color="transparent")
@@ -315,7 +326,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.pair_host_entry = ctk.CTkEntry(
             pair_input_row,
-            placeholder_text="配對 IP 與連接埠（如 192.168.1.105:38123）",
+            placeholder_text=tr("配對 IP 與連接埠（如 192.168.1.105:38123）"),
             height=32,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -324,7 +335,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.pair_code_entry = ctk.CTkEntry(
             pair_input_row,
-            placeholder_text="6 位數配對碼",
+            placeholder_text=tr("6 位數配對碼"),
             width=120,
             height=32,
             corner_radius=CORNER_INPUT,
@@ -334,7 +345,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.pair_submit_btn = ctk.CTkButton(
             pair_input_row,
-            text="執行配對",
+            text=tr("執行配對"),
             width=88,
             height=32,
             corner_radius=CORNER_BTN,
@@ -349,7 +360,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.opt_header = ctk.CTkLabel(
             self.opt_card,
-            text="步驟 2：畫質與實用設定",
+            text=tr("步驟 2：畫質與實用設定"),
             font=(FONT_FAMILY, 14, "bold"),
             anchor="w",
         )
@@ -361,14 +372,16 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         res_col = ctk.CTkFrame(select_row, fg_color="transparent")
         res_col.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        self.res_lbl = ctk.CTkLabel(res_col, text="畫面解析度", font=(FONT_FAMILY, 12, "bold"), anchor="w")
+        self.res_lbl = ctk.CTkLabel(res_col, text=tr("畫面解析度"), font=(FONT_FAMILY, 12, "bold"), anchor="w")
         self.res_lbl.pack(fill="x", pady=(0, 2))
-        saved_res = RES_KEY_TO_LABEL.get(self.settings.get("android_resolution", "1080p"), "1080p 流暢（推薦）")
+        saved_res = self._res_key_to_label.get(
+            self.settings.get("android_resolution", "1080p"), self._res_key_to_label["1080p"]
+        )
         self.res_var = ctk.StringVar(value=saved_res)
         self.res_menu = CleanOptionMenu(
             res_col,
             variable=self.res_var,
-            values=list(RES_LABEL_TO_KEY.keys()),
+            values=list(self._res_label_to_key.keys()),
             height=30,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -379,7 +392,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         fps_col = ctk.CTkFrame(select_row, fg_color="transparent")
         fps_col.grid(row=0, column=1, sticky="ew", padx=4)
-        self.fps_lbl = ctk.CTkLabel(fps_col, text="更新率 (FPS)", font=(FONT_FAMILY, 12, "bold"), anchor="w")
+        self.fps_lbl = ctk.CTkLabel(fps_col, text=tr("更新率 (FPS)"), font=(FONT_FAMILY, 12, "bold"), anchor="w")
         self.fps_lbl.pack(fill="x", pady=(0, 2))
         self.fps_var = ctk.StringVar(value=f"{self.settings.get('android_fps', 60)} FPS")
         self.fps_menu = CleanOptionMenu(
@@ -396,14 +409,14 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         br_col = ctk.CTkFrame(select_row, fg_color="transparent")
         br_col.grid(row=0, column=2, sticky="ew", padx=(6, 0))
-        self.br_lbl = ctk.CTkLabel(br_col, text="畫質清晰度", font=(FONT_FAMILY, 12, "bold"), anchor="w")
+        self.br_lbl = ctk.CTkLabel(br_col, text=tr("畫質清晰度"), font=(FONT_FAMILY, 12, "bold"), anchor="w")
         self.br_lbl.pack(fill="x", pady=(0, 2))
-        saved_br = BITRATE_KEY_TO_LABEL.get(self.settings.get("android_bitrate", "8M"), "8M 標準清晰")
+        saved_br = self._br_key_to_label.get(self.settings.get("android_bitrate", "8M"), self._br_key_to_label["8M"])
         self.br_var = ctk.StringVar(value=saved_br)
         self.br_menu = CleanOptionMenu(
             br_col,
             variable=self.br_var,
-            values=list(BITRATE_LABEL_TO_KEY.keys()),
+            values=list(self._br_label_to_key.keys()),
             height=30,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -418,7 +431,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sw_screen_off = ctk.CTkSwitch(
             sw_grid,
-            text="投影時關閉手機螢幕（省電推薦）",
+            text=tr("投影時關閉手機螢幕（省電推薦）"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -428,7 +441,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sw_audio = ctk.CTkSwitch(
             sw_grid,
-            text="同步手機聲音到電腦喇叭",
+            text=tr("同步手機聲音到電腦喇叭"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -438,7 +451,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sw_awake = ctk.CTkSwitch(
             sw_grid,
-            text="投影時保持手機不休眠",
+            text=tr("投影時保持手機不休眠"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -448,7 +461,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sw_ontop = ctk.CTkSwitch(
             sw_grid,
-            text="投影視窗永遠保持在最上層",
+            text=tr("投影視窗永遠保持在最上層"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -458,7 +471,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sw_record = ctk.CTkSwitch(
             sw_grid,
-            text="投影時同步錄製 MP4 影片（儲存至 captures 資料夾）",
+            text=tr("投影時同步錄製 MP4 影片（儲存至 captures 資料夾）"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -472,7 +485,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.start_btn = ctk.CTkButton(
             action_frame,
-            text="開始投影（支援電腦滑鼠與鍵盤操作）",
+            text=tr("開始投影（支援電腦滑鼠與鍵盤操作）"),
             height=42,
             corner_radius=18,
             font=(FONT_FAMILY, 14, "bold"),
@@ -482,7 +495,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.stop_btn = ctk.CTkButton(
             action_frame,
-            text="停止投影",
+            text=tr("停止投影"),
             width=116,
             height=42,
             corner_radius=18,
@@ -497,7 +510,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.tools_header = ctk.CTkLabel(
             self.tools_card,
-            text="手機快捷工具箱與虛擬遙控（有線與 Wi-Fi 無線連線皆通用）",
+            text=tr("手機快捷工具箱與虛擬遙控（有線與 Wi-Fi 無線連線皆通用）"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -509,7 +522,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.screenshot_btn = ctk.CTkButton(
             media_row,
-            text="手機畫面截圖",
+            text=tr("手機畫面截圖"),
             height=32,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12, "bold"),
@@ -519,7 +532,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.send_file_btn = ctk.CTkButton(
             media_row,
-            text="傳送檔案 / 安裝 APK",
+            text=tr("傳送檔案 / 安裝 APK"),
             height=32,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12, "bold"),
@@ -529,7 +542,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.open_captures_btn = ctk.CTkButton(
             media_row,
-            text="開啟截圖錄影資料夾",
+            text=tr("開啟截圖錄影資料夾"),
             height=32,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12),
@@ -542,7 +555,8 @@ class AndroidTab(ctk.CTkScrollableFrame):
         remote_row.grid_columnconfigure((0, 1, 2, 3, 4, 5), weight=1)
 
         self._remote_buttons.clear()
-        for col_idx, (key_label, keycode) in enumerate(REMOTE_KEYS):
+        for col_idx, (key_label_zh, keycode) in enumerate(REMOTE_KEYS):
+            key_label = tr(key_label_zh)
             btn = ctk.CTkButton(
                 remote_row,
                 text=key_label,
@@ -568,7 +582,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sv_title = ctk.CTkLabel(
             sv_text_box,
-            text="免開啟 USB 偵錯：Windows 無線投影通道（Miracast / Smart View）",
+            text=tr("免開啟 USB 偵錯：Windows 無線投影通道（Miracast / Smart View）"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -576,7 +590,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sv_desc = ctk.CTkLabel(
             sv_text_box,
-            text="若不想開啟手機開發者選項，按下右側開啟 Windows 無線投影後，直接從手機下拉選單點選無線投影或 Smart View 即可。",
+            text=tr("若不想開啟手機開發者選項，按下右側開啟 Windows 無線投影後，直接從手機下拉選單點選無線投影或 Smart View 即可。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=530,
@@ -586,7 +600,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.smartview_btn = ctk.CTkButton(
             sv_row,
-            text="開啟無線投影接收",
+            text=tr("開啟無線投影接收"),
             width=152,
             height=34,
             corner_radius=CORNER_BTN,
@@ -600,7 +614,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
         enabled = bool(self.sw_auto_detect.get())
         self.settings.set("android_auto_detect", enabled)
         if enabled:
-            self.log_cb("已開啟自動感應手機連線。")
+            self.log_cb(tr("已開啟自動感應手機連線。"))
             self._schedule_auto_detect()
         else:
             if self._auto_detect_job:
@@ -609,7 +623,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
                 except Exception:
                     pass
                 self._auto_detect_job = None
-            self.log_cb("已關閉自動感應手機連線。")
+            self.log_cb(tr("已關閉自動感應手機連線。"))
 
     def _schedule_auto_detect(self) -> None:
         if self._polling_stopped or not bool(self.sw_auto_detect.get()):
@@ -660,26 +674,26 @@ class AndroidTab(ctk.CTkScrollableFrame):
         self._pair_panel_visible = not self._pair_panel_visible
         if self._pair_panel_visible:
             self.pair_panel.pack(fill="x", padx=14, pady=(0, 10))
-            self.pair_toggle_btn.configure(text="收合配對碼設定")
+            self.pair_toggle_btn.configure(text=tr("收合配對碼設定"))
         else:
             self.pair_panel.pack_forget()
-            self.pair_toggle_btn.configure(text="免插線配對碼設定")
+            self.pair_toggle_btn.configure(text=tr("免插線配對碼設定"))
 
     def _run_wifi_pair(self) -> None:
         host_port = self.pair_host_entry.get().strip()
         code = self.pair_code_entry.get().strip()
-        self.pair_submit_btn.configure(state="disabled", text="配對中...")
-        self.device_status_lbl.configure(text=f"正在進行免插線無線配對（{host_port}）...")
+        self.pair_submit_btn.configure(state="disabled", text=tr("配對中..."))
+        self.device_status_lbl.configure(text=tr("正在進行免插線無線配對（{target}）...", target=host_port))
 
         def _worker() -> None:
-            ok, msg = False, "無線配對發生未知錯誤。"
+            ok, msg = False, tr("無線配對發生未知錯誤。")
             try:
                 ok, msg = self.engine.pair_wifi(host_port, code, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"無線配對失敗：{exc}"
+                msg = tr("無線配對失敗：{error}", error=exc)
 
             def _done() -> None:
-                self.pair_submit_btn.configure(state="normal", text="執行配對")
+                self.pair_submit_btn.configure(state="normal", text=tr("執行配對"))
                 self.device_status_lbl.configure(text=msg)
                 if ok and ":" in host_port:
                     ip_only = host_port.rsplit(":", 1)[0].strip()
@@ -704,7 +718,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
         if self._downloading:
             return
         self._downloading = True
-        self.download_btn.configure(state="disabled", text="下載安裝中...")
+        self.download_btn.configure(state="disabled", text=tr("下載安裝中..."))
         self.download_status_lbl.pack(fill="x", padx=14, pady=(0, 4))
         self.download_bar.pack(fill="x", padx=14, pady=(0, 8))
         self.download_bar.set(0.05)
@@ -714,16 +728,16 @@ class AndroidTab(ctk.CTkScrollableFrame):
             self._safe_after(0, lambda t=text: self.download_status_lbl.configure(text=t))
 
         def _worker() -> None:
-            ok, msg = False, "下載安裝發生異常。"
+            ok, msg = False, tr("下載安裝發生異常。")
             try:
                 ok, msg = self.binary_manager.download_scrcpy(progress_cb=_progress, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"下載安裝失敗：{exc}"
+                msg = tr("下載安裝失敗：{error}", error=exc)
 
             def _done() -> None:
                 self._downloading = False
-                self.download_btn.configure(state="normal", text="一鍵下載並安裝核心")
-                self.download_status_lbl.configure(text=msg if not ok else "安裝完成！")
+                self.download_btn.configure(state="normal", text=tr("一鍵下載並安裝核心"))
+                self.download_status_lbl.configure(text=msg if not ok else tr("安裝完成！"))
                 if ok:
                     self.download_status_lbl.pack_forget()
                     self.download_bar.pack_forget()
@@ -742,8 +756,8 @@ class AndroidTab(ctk.CTkScrollableFrame):
     ) -> None:
         self._scan_seq += 1
         seq = self._scan_seq
-        self.scan_btn.configure(state="disabled", text="掃描中...")
-        self.device_status_lbl.configure(text="正在搜尋已連接的安卓手機，請稍候...")
+        self.scan_btn.configure(state="disabled", text=tr("掃描中..."))
+        self.device_status_lbl.configure(text=tr("正在搜尋已連接的安卓手機，請稍候..."))
 
         def _worker() -> None:
             devices, err = [], None
@@ -755,10 +769,10 @@ class AndroidTab(ctk.CTkScrollableFrame):
             def _update() -> None:
                 if seq != self._scan_seq:
                     return
-                self.scan_btn.configure(state="normal", text="掃描手機")
+                self.scan_btn.configure(state="normal", text=tr("掃描手機"))
                 if err:
-                    self.device_status_lbl.configure(text=f"掃描失敗：{err}")
-                    self.log_cb(f"掃描手機失敗：{err}")
+                    self.device_status_lbl.configure(text=tr("掃描失敗：{error}", error=err))
+                    self.log_cb(tr("掃描手機失敗：{error}", error=err))
                     return
                 self._apply_device_list(
                     devices,
@@ -786,13 +800,13 @@ class AndroidTab(ctk.CTkScrollableFrame):
         self._label_to_device.clear()
 
         if not devices:
-            self.device_menu.configure(values=["（尚未偵測到手機）"])
-            self.device_var.set("（尚未偵測到手機）")
+            self.device_menu.configure(values=[tr(NO_DEVICE_LABEL)])
+            self.device_var.set(tr(NO_DEVICE_LABEL))
             self.device_status_lbl.configure(
-                text="尚未偵測到手機，請確認 USB 線已插穩且已開啟「USB 偵錯」（可點選左側「操作說明」檢視步驟）。"
+                text=tr("尚未偵測到手機，請確認 USB 線已插穩且已開啟「USB 偵錯」（可點選左側「操作說明」檢視步驟）。")
             )
             if not silent_if_empty:
-                self.log_cb("掃描完成：目前未偵測到已連線的 Android 手機。")
+                self.log_cb(tr("掃描完成：目前未偵測到已連線的 Android 手機。"))
             return
 
         labels = []
@@ -818,16 +832,20 @@ class AndroidTab(ctk.CTkScrollableFrame):
         if ready_count > 0:
             chosen_dev = self._get_selected_device() or next(d for d in devices if d.state == "device")
             self.device_status_lbl.configure(
-                text=f"已偵測到 {chosen_dev.friendly_name}（共 {len(devices)} 台裝置），按下下方「開始投影」即可同步畫面。"
+                text=tr(
+                    "已偵測到 {name}（共 {count} 台裝置），按下下方「開始投影」即可同步畫面。",
+                    name=chosen_dev.friendly_name,
+                    count=len(devices),
+                )
             )
         elif unauth_count > 0:
             self.device_status_lbl.configure(
-                text="已偵測到手機，請在手機畫面上勾選「一律允許」並點選「允許 USB 偵錯」，再重新掃描。"
+                text=tr("已偵測到手機，請在手機畫面上勾選「一律允許」並點選「允許 USB 偵錯」，再重新掃描。")
             )
         else:
-            self.device_status_lbl.configure(text="偵測到裝置但連線狀態異常，請重新插拔傳輸線。")
+            self.device_status_lbl.configure(text=tr("偵測到裝置但連線狀態異常，請重新插拔傳輸線。"))
 
-        self.log_cb(f"偵測到 {len(devices)} 台安卓手機：" + ", ".join(d.friendly_name for d in devices))
+        self.log_cb(tr("偵測到 {count} 台安卓手機：{names}", count=len(devices), names=", ".join(d.friendly_name for d in devices)))
 
         if auto_start and ready_count > 0:
             self._launch_selected_mirror()
@@ -838,12 +856,12 @@ class AndroidTab(ctk.CTkScrollableFrame):
     def _require_ready_device(self, action_name: str) -> Optional[AndroidDevice]:
         dev = self._get_selected_device()
         if not dev:
-            msg = f"尚未連接安卓手機，請先接上 USB 線或連線 Wi-Fi 後再執行「{action_name}」。"
+            msg = tr("尚未連接安卓手機，請先接上 USB 線或連線 Wi-Fi 後再執行「{action}」。", action=action_name)
             self.device_status_lbl.configure(text=msg)
             self.log_cb(msg)
             return None
         if dev.state != "device":
-            msg = f"手機目前尚未就緒（{dev.state}），請確認手機已點選「允許 USB 偵錯」。"
+            msg = tr("手機目前尚未就緒（{state}），請確認手機已點選「允許 USB 偵錯」。", state=dev.state)
             self.device_status_lbl.configure(text=msg)
             self.log_cb(msg)
             return None
@@ -866,8 +884,8 @@ class AndroidTab(ctk.CTkScrollableFrame):
             return
         dev = self._get_selected_device()
         if not dev:
-            self.device_status_lbl.configure(text="請先接上 USB 線並按下「掃描手機」，即可一鍵切換為無線連線。")
-            self.log_cb("尚未選擇任何 USB 手機，無法切換無線模式。")
+            self.device_status_lbl.configure(text=tr("請先接上 USB 線並按下「掃描手機」，即可一鍵切換為無線連線。"))
+            self.log_cb(tr("尚未選擇任何 USB 手機，無法切換無線模式。"))
             return
 
         self._wifi_busy = True
@@ -876,15 +894,15 @@ class AndroidTab(ctk.CTkScrollableFrame):
         except Exception:
             self._wifi_busy = False
             raise
-        self.device_status_lbl.configure(text=f"正在將 {dev.friendly_name} 切換為 Wi-Fi 無線連線，請稍候...")
+        self.device_status_lbl.configure(text=tr("正在將 {name} 切換為 Wi-Fi 無線連線，請稍候...", name=dev.friendly_name))
 
         def _worker() -> None:
             port = self._get_safe_wifi_port()
-            ok, msg, ip = False, "切換無線模式發生異常。", None
+            ok, msg, ip = False, tr("切換無線模式發生異常。"), None
             try:
                 ok, msg, ip = self.engine.enable_wifi_mode(dev.serial, port=port, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"切換無線模式失敗：{exc}"
+                msg = tr("切換無線模式失敗：{error}", error=exc)
             finally:
                 def _done() -> None:
                     self._wifi_busy = False
@@ -906,7 +924,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
             return
         ip = self.ip_entry.get().strip()
         if not ip:
-            self.device_status_lbl.configure(text="請先輸入手機的 Wi-Fi IP 位址。")
+            self.device_status_lbl.configure(text=tr("請先輸入手機的 Wi-Fi IP 位址。"))
             return
 
         self._wifi_busy = True
@@ -916,16 +934,16 @@ class AndroidTab(ctk.CTkScrollableFrame):
             self._wifi_busy = False
             raise
         self.settings.set("android_last_ip", ip)
-        self.device_status_lbl.configure(text=f"正在無線連線至 {ip} ...")
+        self.device_status_lbl.configure(text=tr("正在無線連線至 {target} ...", target=ip))
 
         def _worker() -> None:
             port = self._get_safe_wifi_port()
             target_serial = ip if ":" in ip else f"{ip}:{port}"
-            ok, msg = False, "無線連線發生異常。"
+            ok, msg = False, tr("無線連線發生異常。")
             try:
                 ok, msg = self.engine.connect_wifi(ip, port=port, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"無線連線失敗：{exc}"
+                msg = tr("無線連線失敗：{error}", error=exc)
             finally:
                 def _done() -> None:
                     self._wifi_busy = False
@@ -949,11 +967,11 @@ class AndroidTab(ctk.CTkScrollableFrame):
             raise
 
         def _worker() -> None:
-            msg = "中斷無線連線完成。"
+            msg = tr("中斷無線連線完成。")
             try:
                 _, msg = self.engine.disconnect_wifi(log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"中斷無線連線失敗：{exc}"
+                msg = tr("中斷無線連線失敗：{error}", error=exc)
             finally:
                 def _done() -> None:
                     self._wifi_busy = False
@@ -967,21 +985,21 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
     # ── 快捷工具箱：截圖、傳檔、開啟資料夾、虛擬遙控 ──
     def _take_screenshot(self) -> None:
-        dev = self._require_ready_device("手機畫面截圖")
+        dev = self._require_ready_device(tr("手機畫面截圖"))
         if not dev:
             return
-        self.screenshot_btn.configure(state="disabled", text="截圖中...")
-        self.device_status_lbl.configure(text="正在擷取手機畫面，請稍候...")
+        self.screenshot_btn.configure(state="disabled", text=tr("截圖中..."))
+        self.device_status_lbl.configure(text=tr("正在擷取手機畫面，請稍候..."))
 
         def _worker() -> None:
-            msg = "截圖失敗。"
+            msg = tr("截圖失敗。")
             try:
                 _, msg, _ = self.engine.take_screenshot(dev.serial, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"截圖失敗：{exc}"
+                msg = tr("截圖失敗：{error}", error=exc)
 
             def _done() -> None:
-                self.screenshot_btn.configure(state="normal", text="手機畫面截圖")
+                self.screenshot_btn.configure(state="normal", text=tr("手機畫面截圖"))
                 self.device_status_lbl.configure(text=msg)
 
             self._safe_after(0, _done)
@@ -989,29 +1007,29 @@ class AndroidTab(ctk.CTkScrollableFrame):
         threading.Thread(target=_worker, daemon=True).start()
 
     def _send_files(self) -> None:
-        dev = self._require_ready_device("傳送檔案 / 安裝 APK")
+        dev = self._require_ready_device(tr("傳送檔案 / 安裝 APK"))
         if not dev:
             return
         chosen = filedialog.askopenfilenames(
-            title="選擇要傳送至手機的檔案或 APK 安裝檔（可多選）",
-            filetypes=[("所有檔案", "*.*"), ("Android 安裝檔", "*.apk")],
+            title=tr("選擇要傳送至手機的檔案或 APK 安裝檔（可多選）"),
+            filetypes=[(tr("所有檔案"), "*.*"), (tr("Android 安裝檔"), "*.apk")],
         )
         if not chosen:
             return
 
         paths = [Path(p) for p in chosen]
-        self.send_file_btn.configure(state="disabled", text="傳輸中...")
-        self.device_status_lbl.configure(text=f"正在傳送 {len(paths)} 個檔案至手機，請稍候...")
+        self.send_file_btn.configure(state="disabled", text=tr("傳輸中..."))
+        self.device_status_lbl.configure(text=tr("正在傳送 {count} 個檔案至手機，請稍候...", count=len(paths)))
 
         def _worker() -> None:
-            msg = "傳檔失敗。"
+            msg = tr("傳檔失敗。")
             try:
                 _, msg = self.engine.send_files_to_device(dev.serial, paths, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"傳檔失敗：{exc}"
+                msg = tr("傳檔失敗：{error}", error=exc)
 
             def _done() -> None:
-                self.send_file_btn.configure(state="normal", text="傳送檔案 / 安裝 APK")
+                self.send_file_btn.configure(state="normal", text=tr("傳送檔案 / 安裝 APK"))
                 self.device_status_lbl.configure(text=msg)
 
             self._safe_after(0, _done)
@@ -1023,12 +1041,12 @@ class AndroidTab(ctk.CTkScrollableFrame):
             cap_dir = resolve_captures_dir(log_cb=self.log_cb)
             cap_dir.mkdir(parents=True, exist_ok=True)
             os.startfile(str(cap_dir))
-            self.log_cb(f"已開啟截圖與錄影資料夾：{cap_dir}")
+            self.log_cb(tr("已開啟截圖與錄影資料夾：{path}", path=cap_dir))
         except Exception as exc:
-            self.log_cb(f"無法開啟資料夾：{exc}")
+            self.log_cb(tr("無法開啟資料夾：{error}", error=exc))
 
     def _send_remote_key(self, keycode: int, key_label: str) -> None:
-        dev = self._require_ready_device(f"虛擬遙控：{key_label}")
+        dev = self._require_ready_device(tr("虛擬遙控：{key}", key=key_label))
         if not dev:
             return
 
@@ -1036,16 +1054,16 @@ class AndroidTab(ctk.CTkScrollableFrame):
             try:
                 _, msg = self.engine.send_keyevent(dev.serial, keycode, key_label=key_label, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"傳送按鍵失敗：{exc}"
+                msg = tr("傳送按鍵失敗：{error}", error=exc)
             self._safe_after(0, lambda m=msg: self.device_status_lbl.configure(text=m))
 
         threading.Thread(target=_worker, daemon=True).start()
 
     # ── 投影設定與啟動 ──
     def _save_options(self) -> None:
-        res_key = RES_LABEL_TO_KEY.get(self.res_var.get(), "1080p")
+        res_key = self._res_label_to_key.get(self.res_var.get(), "1080p")
         fps_val = int(self.fps_var.get().split()[0])
-        br_key = BITRATE_LABEL_TO_KEY.get(self.br_var.get(), "8M")
+        br_key = self._br_label_to_key.get(self.br_var.get(), "8M")
         self.settings.update(
             {
                 "android_resolution": res_key,
@@ -1062,9 +1080,9 @@ class AndroidTab(ctk.CTkScrollableFrame):
     def _build_mirror_options(self) -> MirrorOptions:
         self._save_options()
         return MirrorOptions(
-            resolution=RES_LABEL_TO_KEY.get(self.res_var.get(), "1080p"),
+            resolution=self._res_label_to_key.get(self.res_var.get(), "1080p"),
             fps=int(self.fps_var.get().split()[0]),
-            bitrate=BITRATE_LABEL_TO_KEY.get(self.br_var.get(), "8M"),
+            bitrate=self._br_label_to_key.get(self.br_var.get(), "8M"),
             turn_screen_off=bool(self.sw_screen_off.get()),
             stay_awake=bool(self.sw_awake.get()),
             audio=bool(self.sw_audio.get()),
@@ -1075,7 +1093,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
     def _start_mirror(self) -> None:
         dev = self._get_selected_device()
         if not dev:
-            self.device_status_lbl.configure(text="正在自動掃描並準備啟動投影...")
+            self.device_status_lbl.configure(text=tr("正在自動掃描並準備啟動投影..."))
             self.scan_devices(auto_start=True)
             return
         self._launch_selected_mirror()
@@ -1091,22 +1109,22 @@ class AndroidTab(ctk.CTkScrollableFrame):
             options=opts,
             log_cb=self.log_cb,
             on_exit=lambda serial, code: self._safe_after(
-                0, lambda: self.device_status_lbl.configure(text="投影視窗已關閉，隨時可再次按下「開始投影」。")
+                0, lambda: self.device_status_lbl.configure(text=tr("投影視窗已關閉，隨時可再次按下「開始投影」。"))
             ),
         )
         self.device_status_lbl.configure(text=msg)
 
     def _stop_mirror(self) -> None:
-        self.stop_btn.configure(state="disabled", text="停止中...")
-        self.device_status_lbl.configure(text="正在安全關閉投影視窗並完成存檔，請稍候...")
+        self.stop_btn.configure(state="disabled", text=tr("停止中..."))
+        self.device_status_lbl.configure(text=tr("正在安全關閉投影視窗並完成存檔，請稍候..."))
 
         def _worker() -> None:
             try:
                 self.engine.stop_all(log_cb=self.log_cb)
             finally:
                 def _done() -> None:
-                    self.stop_btn.configure(state="normal", text="停止投影")
-                    self.device_status_lbl.configure(text="已安全停止所有安卓投影視窗。")
+                    self.stop_btn.configure(state="normal", text=tr("停止投影"))
+                    self.device_status_lbl.configure(text=tr("已安全停止所有安卓投影視窗。"))
 
                 self._safe_after(0, _done)
 

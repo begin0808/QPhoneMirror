@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import customtkinter as ctk
 
+from config.i18n import tr
 from config.settings import (
     SettingsManager,
     format_captures_dir_for_storage,
@@ -32,21 +33,34 @@ from core.window_finder import (
     is_window_alive_and_minimized,
     list_open_windows,
 )
+from ui.components.auto_wrap import enable_auto_wrap
 from ui.components.clean_option_menu import CleanOptionMenu
 
-MODE_LABEL_TO_KEY = {
-    "全螢幕錄製": "fullscreen",
-    "指定程式視窗錄製": "window",
-    "自訂框選區域錄製": "region",
-}
-MODE_KEY_TO_LABEL = {v: k for k, v in MODE_LABEL_TO_KEY.items()}
+# (設定值, 中文顯示名稱)；顯示名稱於建立介面時才經 tr() 轉為目前語言
+MODE_OPTIONS = (
+    ("fullscreen", "全螢幕錄製"),
+    ("window", "指定程式視窗錄製"),
+    ("region", "自訂框選區域錄製"),
+)
 
-QUALITY_LABEL_TO_KEY = {
-    "極致高畫質（檔案較大）": "high",
-    "標準高清畫質（推薦）": "standard",
-    "輕量小檔畫質（適合分享）": "compact",
-}
-QUALITY_KEY_TO_LABEL = {v: k for k, v in QUALITY_LABEL_TO_KEY.items()}
+QUALITY_OPTIONS = (
+    ("high", "極致高畫質（檔案較大）"),
+    ("standard", "標準高清畫質（推薦）"),
+    ("compact", "輕量小檔畫質（適合分享）"),
+)
+
+FPS_30_LABEL = "30 FPS（教學推薦）"
+FPS_60_LABEL = "60 FPS（極致流暢）"
+
+WINDOW_SCAN_HINT = "（請點選重新掃描程式）"
+NO_WINDOW_LABEL = "（未偵測到開啟中的程式視窗）"
+MIC_NOT_SCANNED_LABEL = "（尚未偵測麥克風）"
+NO_MIC_LABEL = "（未偵測到麥克風）"
+
+
+def _is_mic_placeholder(value: str) -> bool:
+    """麥克風選單目前顯示的是否為「尚未偵測／未偵測到」提示文字，而非真正的裝置名稱。"""
+    return value in {MIC_NOT_SCANNED_LABEL, NO_MIC_LABEL, tr(MIC_NOT_SCANNED_LABEL), tr(NO_MIC_LABEL)}
 
 
 class RegionSelectorOverlay(tk.Toplevel):
@@ -89,7 +103,7 @@ class RegionSelectorOverlay(tk.Toplevel):
         self._canvas.create_text(
             (-vx) + pw // 2,
             (-vy) + 48,
-            text="請按住滑鼠左鍵拖曳框選錄影範圍（支援多螢幕），放開即完成選定（按 Esc 取消）",
+            text=tr("請按住滑鼠左鍵拖曳框選錄影範圍（支援多螢幕），放開即完成選定（按 Esc 取消）"),
             fill="#FFFFFF",
             font=(FONT_FAMILY, 16, "bold"),
         )
@@ -188,6 +202,10 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self._record_start_ts: float = 0.0
         self._active_target_hwnd: int = 0
         self._window_map: Dict[str, WindowInfo] = {}
+        self._mode_label_to_key = {tr(label): key for key, label in MODE_OPTIONS}
+        self._mode_key_to_label = {key: tr(label) for key, label in MODE_OPTIONS}
+        self._quality_label_to_key = {tr(label): key for key, label in QUALITY_OPTIONS}
+        self._quality_key_to_label = {key: tr(label) for key, label in QUALITY_OPTIONS}
 
         saved_reg = self.settings.get("recorder_region", [100, 100, 1280, 720])
         if isinstance(saved_reg, (list, tuple)) and len(saved_reg) == 4:
@@ -209,7 +227,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
     def _build_ui(self) -> None:
         self.title_lbl = ctk.CTkLabel(
             self,
-            text="電腦螢幕錄影",
+            text=tr("電腦螢幕錄影"),
             font=(FONT_FAMILY, 19, "bold"),
             anchor="w",
         )
@@ -217,12 +235,13 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.subtitle_lbl = ctk.CTkLabel(
             self,
-            text="高畫質錄製整個電腦螢幕、指定程式視窗或自訂區域，支援系統聲音內錄與耳機麥克風收音。",
+            text=tr("高畫質錄製整個電腦螢幕、指定程式視窗或自訂區域，支援系統聲音內錄與耳機麥克風收音。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=730,
             justify="left",
         )
+        enable_auto_wrap(self.subtitle_lbl)
         self.subtitle_lbl.pack(fill="x", padx=12, pady=(0, 8))
 
         # ── 卡片 0：首次使用 FFmpeg 核心自動下載卡 ──
@@ -236,7 +255,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.core_title = ctk.CTkLabel(
             core_text_col,
-            text="首次使用：尚未安裝電腦螢幕錄影核心（FFmpeg）",
+            text=tr("首次使用：尚未安裝電腦螢幕錄影核心（FFmpeg）"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -244,7 +263,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.core_desc = ctk.CTkLabel(
             core_text_col,
-            text="按下右側按鈕，將自動從官方開源發布庫下載並僅提取 ffmpeg.exe 至 bin/ffmpeg 資料夾。",
+            text=tr("按下右側按鈕，將自動從官方開源發布庫下載並僅提取 ffmpeg.exe 至 bin/ffmpeg 資料夾。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=520,
@@ -254,7 +273,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.download_btn = ctk.CTkButton(
             core_main_row,
-            text="一鍵下載並安裝核心",
+            text=tr("一鍵下載並安裝核心"),
             width=152,
             height=34,
             corner_radius=CORNER_BTN,
@@ -278,7 +297,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.scope_header = ctk.CTkLabel(
             self.scope_card,
-            text="步驟 1：選擇錄影範圍與聲音收錄",
+            text=tr("步驟 1：選擇錄影範圍與聲音收錄"),
             font=(FONT_FAMILY, 14, "bold"),
             anchor="w",
         )
@@ -289,27 +308,30 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.status_lbl = ctk.CTkLabel(
             self.status_bubble,
-            text="準備就緒！選擇全螢幕、指定程式視窗或滑鼠框選區域，按下「開始電腦螢幕錄影」即可錄製。",
+            text=tr("準備就緒！選擇全螢幕、指定程式視窗或滑鼠框選區域，按下「開始電腦螢幕錄影」即可錄製。"),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
             wraplength=700,
             justify="left",
         )
+        enable_auto_wrap(self.status_lbl)
         self.status_lbl.pack(fill="x", padx=10, pady=6)
 
         # 錄影範圍模式列
         mode_row = ctk.CTkFrame(self.scope_card, fg_color="transparent")
         mode_row.pack(fill="x", padx=14, pady=(0, 6))
 
-        self.mode_lbl = ctk.CTkLabel(mode_row, text="錄影範圍：", font=(FONT_FAMILY, 12, "bold"))
+        self.mode_lbl = ctk.CTkLabel(mode_row, text=tr("錄影範圍："), font=(FONT_FAMILY, 12, "bold"))
         self.mode_lbl.pack(side="left", padx=(0, 6))
 
-        saved_mode = MODE_KEY_TO_LABEL.get(self.settings.get("recorder_mode", "fullscreen"), "全螢幕錄製")
+        saved_mode = self._mode_key_to_label.get(
+            self.settings.get("recorder_mode", "fullscreen"), self._mode_key_to_label["fullscreen"]
+        )
         self.mode_var = ctk.StringVar(value=saved_mode)
         self.mode_menu = CleanOptionMenu(
             mode_row,
             variable=self.mode_var,
-            values=list(MODE_LABEL_TO_KEY.keys()),
+            values=list(self._mode_label_to_key.keys()),
             width=176,
             height=32,
             corner_radius=CORNER_INPUT,
@@ -321,7 +343,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.select_region_btn = ctk.CTkButton(
             mode_row,
-            text="滑鼠框選錄影區域",
+            text=tr("滑鼠框選錄影區域"),
             width=132,
             height=32,
             corner_radius=CORNER_BTN,
@@ -341,14 +363,14 @@ class RecorderTab(ctk.CTkScrollableFrame):
         # 指定程式視窗選擇列（選「指定程式視窗錄製」時展開）
         self.window_row = ctk.CTkFrame(self.scope_card, fg_color="transparent")
 
-        self.window_lbl = ctk.CTkLabel(self.window_row, text="目標程式：", font=(FONT_FAMILY, 12, "bold"))
+        self.window_lbl = ctk.CTkLabel(self.window_row, text=tr("目標程式："), font=(FONT_FAMILY, 12, "bold"))
         self.window_lbl.pack(side="left", padx=(0, 6))
 
-        self.window_var = ctk.StringVar(value="（請點選重新掃描程式）")
+        self.window_var = ctk.StringVar(value=tr(WINDOW_SCAN_HINT))
         self.window_menu = CleanOptionMenu(
             self.window_row,
             variable=self.window_var,
-            values=["（請點選重新掃描程式）"],
+            values=[tr(WINDOW_SCAN_HINT)],
             height=32,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -358,7 +380,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.refresh_win_btn = ctk.CTkButton(
             self.window_row,
-            text="重新掃描程式",
+            text=tr("重新掃描程式"),
             width=114,
             height=32,
             corner_radius=CORNER_BTN,
@@ -373,7 +395,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.sw_sys_audio = ctk.CTkSwitch(
             self.sys_audio_row,
-            text="錄製電腦系統聲音（可錄線上會議對方講話與電腦播放音效，預設關閉）",
+            text=tr("錄製電腦系統聲音（可錄線上會議對方講話與電腦播放音效，預設關閉）"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -387,7 +409,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.sw_mic = ctk.CTkSwitch(
             mic_row,
-            text="錄製麥克風旁白",
+            text=tr("錄製麥克風旁白"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -395,7 +417,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
             self.sw_mic.select()
         self.sw_mic.pack(side="left", padx=(0, 10))
 
-        saved_mic = self.settings.get("recorder_mic_device", "") or "（尚未偵測麥克風）"
+        saved_mic = self.settings.get("recorder_mic_device", "") or tr(MIC_NOT_SCANNED_LABEL)
         self.mic_var = ctk.StringVar(value=saved_mic)
         self.mic_menu = CleanOptionMenu(
             mic_row,
@@ -411,7 +433,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.refresh_mic_btn = ctk.CTkButton(
             mic_row,
-            text="重新掃描麥克風",
+            text=tr("重新掃描麥克風"),
             width=114,
             height=32,
             corner_radius=CORNER_BTN,
@@ -426,7 +448,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.opt_header = ctk.CTkLabel(
             self.opt_card,
-            text="步驟 2：畫質設定與存檔資料夾",
+            text=tr("步驟 2：畫質設定與存檔資料夾"),
             font=(FONT_FAMILY, 14, "bold"),
             anchor="w",
         )
@@ -438,14 +460,14 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         fps_col = ctk.CTkFrame(select_row, fg_color="transparent")
         fps_col.grid(row=0, column=0, sticky="ew", padx=(0, 8))
-        self.fps_lbl = ctk.CTkLabel(fps_col, text="錄影更新率 (FPS)", font=(FONT_FAMILY, 12, "bold"), anchor="w")
+        self.fps_lbl = ctk.CTkLabel(fps_col, text=tr("錄影更新率 (FPS)"), font=(FONT_FAMILY, 12, "bold"), anchor="w")
         self.fps_lbl.pack(fill="x", pady=(0, 2))
-        saved_fps = "60 FPS（極致流暢）" if int(self.settings.get("recorder_fps", 30)) >= 60 else "30 FPS（教學推薦）"
+        saved_fps = tr(FPS_60_LABEL) if int(self.settings.get("recorder_fps", 30)) >= 60 else tr(FPS_30_LABEL)
         self.fps_var = ctk.StringVar(value=saved_fps)
         self.fps_menu = CleanOptionMenu(
             fps_col,
             variable=self.fps_var,
-            values=["30 FPS（教學推薦）", "60 FPS（極致流暢）"],
+            values=[tr(FPS_30_LABEL), tr(FPS_60_LABEL)],
             height=32,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -456,14 +478,16 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         q_col = ctk.CTkFrame(select_row, fg_color="transparent")
         q_col.grid(row=0, column=1, sticky="ew", padx=(8, 0))
-        self.quality_lbl = ctk.CTkLabel(q_col, text="影片畫質清晰度", font=(FONT_FAMILY, 12, "bold"), anchor="w")
+        self.quality_lbl = ctk.CTkLabel(q_col, text=tr("影片畫質清晰度"), font=(FONT_FAMILY, 12, "bold"), anchor="w")
         self.quality_lbl.pack(fill="x", pady=(0, 2))
-        saved_q = QUALITY_KEY_TO_LABEL.get(self.settings.get("recorder_quality", "high"), "極致高畫質（檔案較大）")
+        saved_q = self._quality_key_to_label.get(
+            self.settings.get("recorder_quality", "high"), self._quality_key_to_label["high"]
+        )
         self.quality_var = ctk.StringVar(value=saved_q)
         self.quality_menu = CleanOptionMenu(
             q_col,
             variable=self.quality_var,
-            values=list(QUALITY_LABEL_TO_KEY.keys()),
+            values=list(self._quality_label_to_key.keys()),
             height=32,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
@@ -478,7 +502,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.sw_mouse = ctk.CTkSwitch(
             sw_row,
-            text="錄影時顯示滑鼠游標（教學推薦）",
+            text=tr("錄影時顯示滑鼠游標（教學推薦）"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -488,7 +512,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.sw_minimize = ctk.CTkSwitch(
             sw_row,
-            text="開始錄影時自動縮小本視窗",
+            text=tr("開始錄影時自動縮小本視窗"),
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
@@ -510,7 +534,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.change_dir_btn = ctk.CTkButton(
             save_dir_row,
-            text="變更儲存資料夾",
+            text=tr("變更儲存資料夾"),
             width=116,
             height=30,
             corner_radius=CORNER_BTN,
@@ -521,7 +545,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.reset_dir_btn = ctk.CTkButton(
             save_dir_row,
-            text="恢復預設",
+            text=tr("恢復預設"),
             width=76,
             height=30,
             corner_radius=CORNER_BTN,
@@ -536,7 +560,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.start_btn = ctk.CTkButton(
             action_frame,
-            text="開始電腦螢幕錄影",
+            text=tr("開始電腦螢幕錄影"),
             height=42,
             corner_radius=18,
             font=(FONT_FAMILY, 14, "bold"),
@@ -546,7 +570,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.stop_btn = ctk.CTkButton(
             action_frame,
-            text="停止並儲存 MP4",
+            text=tr("停止並儲存 MP4"),
             width=152,
             height=42,
             corner_radius=18,
@@ -557,7 +581,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.open_dir_btn = ctk.CTkButton(
             action_frame,
-            text="開啟錄影資料夾",
+            text=tr("開啟錄影資料夾"),
             width=130,
             height=42,
             corner_radius=18,
@@ -572,7 +596,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.tip_title = ctk.CTkLabel(
             self.tip_card,
-            text="電腦螢幕錄影實用小提示",
+            text=tr("電腦螢幕錄影實用小提示"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -580,7 +604,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         self.tip_body = ctk.CTkLabel(
             self.tip_card,
-            text=(
+            text=tr(
                 "1. 選擇「指定程式視窗錄製」可直接單選開啟中的視窗（自動鎖定視窗位置與大小，一般硬體加速程式也能正常錄製；Netflix 等受版權保護的影片仍會呈現黑畫面）。\n"
                 "2. 開啟「錄製電腦系統聲音」可同時錄下電腦喇叭輸出的聲音，並可搭配耳機麥克風進行雙軌混音。\n"
                 "3. 變更儲存資料夾後，手機畫面截圖、手機同步錄影與電腦螢幕錄影都會自動存進你指定的資料夾。"
@@ -590,36 +614,37 @@ class RecorderTab(ctk.CTkScrollableFrame):
             justify="left",
             wraplength=700,
         )
+        enable_auto_wrap(self.tip_body)
         self.tip_body.pack(fill="x", padx=14, pady=(0, 10))
 
     # ── 功能邏輯 ──
     def _format_region_text(self) -> str:
         x, y, w, h = self._region
-        return f"框選：{w}x{h} (X={x}, Y={y})"
+        return tr("框選：{w}x{h} (X={x}, Y={y})", w=w, h=h, x=x, y=y)
 
     def _format_save_dir_text(self) -> str:
         cur = str(get_captures_dir())
         if len(cur) > 54:
             cur = "..." + cur[-51:]
-        return f"儲存資料夾：{cur}"
+        return tr("儲存資料夾：{path}", path=cur)
 
     def _on_mode_changed(self, _value: str) -> None:
         self._save_options()
         self._update_mode_controls()
-        if MODE_LABEL_TO_KEY.get(self.mode_var.get()) == "window":
+        if self._mode_label_to_key.get(self.mode_var.get()) == "window":
             self.refresh_windows()
 
     def _update_mode_controls(self) -> None:
-        mode = MODE_LABEL_TO_KEY.get(self.mode_var.get(), "fullscreen")
+        mode = self._mode_label_to_key.get(self.mode_var.get(), "fullscreen")
         if mode == "window":
             self.window_row.pack(fill="x", padx=14, pady=(0, 6), before=self.sys_audio_row)
-            self.region_info_lbl.configure(text="（將自動鎖定所選程式的視窗位置與大小）")
+            self.region_info_lbl.configure(text=tr("（將自動鎖定所選程式的視窗位置與大小）"))
         else:
             self.window_row.pack_forget()
             if mode == "region":
                 self.region_info_lbl.configure(text=self._format_region_text())
             else:
-                self.region_info_lbl.configure(text="（錄製整個電腦主螢幕畫面）")
+                self.region_info_lbl.configure(text=tr("（錄製整個電腦主螢幕畫面）"))
 
     def refresh_core_banner(self) -> None:
         status = self.binary_manager.check_status()
@@ -645,7 +670,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
         if self._downloading:
             return
         self._downloading = True
-        self.download_btn.configure(state="disabled", text="下載安裝中...")
+        self.download_btn.configure(state="disabled", text=tr("下載安裝中..."))
         self.download_status_lbl.pack(fill="x", padx=14, pady=(0, 4))
         self.download_bar.pack(fill="x", padx=14, pady=(0, 8))
         self.download_bar.set(0.05)
@@ -655,16 +680,16 @@ class RecorderTab(ctk.CTkScrollableFrame):
             self._safe_after(0, lambda t=text: self.download_status_lbl.configure(text=t))
 
         def _worker() -> None:
-            ok, msg = False, "下載安裝發生異常。"
+            ok, msg = False, tr("下載安裝發生異常。")
             try:
                 ok, msg = self.binary_manager.download_ffmpeg(progress_cb=_progress, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"下載安裝失敗：{exc}"
+                msg = tr("下載安裝失敗：{error}", error=exc)
 
             def _done() -> None:
                 self._downloading = False
-                self.download_btn.configure(state="normal", text="一鍵下載並安裝核心")
-                self.download_status_lbl.configure(text=msg if not ok else "安裝完成！")
+                self.download_btn.configure(state="normal", text=tr("一鍵下載並安裝核心"))
+                self.download_status_lbl.configure(text=msg if not ok else tr("安裝完成！"))
                 if ok:
                     self.download_status_lbl.pack_forget()
                     self.download_bar.pack_forget()
@@ -678,18 +703,22 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
     def _open_region_selector(self) -> None:
         if self.engine.is_recording():
-            self.status_lbl.configure(text="錄影進行中無法調整區域，請先停止錄影。")
+            self.status_lbl.configure(text=tr("錄影進行中無法調整區域，請先停止錄影。"))
             return
         self.on_minimize_app()
 
         def _on_selected(region: Tuple[int, int, int, int]) -> None:
             self._region = region
-            self.mode_var.set("自訂框選區域錄製")
+            self.mode_var.set(self._mode_key_to_label["region"])
             self._update_mode_controls()
             self._save_options()
             self.on_restore_app()
-            self.status_lbl.configure(text=f"已鎖定錄影區域：{region[2]} x {region[3]}（起點 X={region[0]}, Y={region[1]}）")
-            self.log_cb(f"已選定電腦螢幕錄影區域：X={region[0]}, Y={region[1]}, {region[2]}x{region[3]}")
+            self.status_lbl.configure(
+                text=tr(
+                    "已鎖定錄影區域：{w} x {h}（起點 X={x}, Y={y}）", w=region[2], h=region[3], x=region[0], y=region[1]
+                )
+            )
+            self.log_cb(tr("已選定電腦螢幕錄影區域：{region}", region=f"X={region[0]}, Y={region[1]}, {region[2]}x{region[3]}"))
 
         def _on_cancel() -> None:
             self.on_restore_app()
@@ -700,8 +729,8 @@ class RecorderTab(ctk.CTkScrollableFrame):
         windows: List[WindowInfo] = list_open_windows()
         self._window_map.clear()
         if not windows:
-            self.window_menu.configure(values=["（未偵測到開啟中的程式視窗）"])
-            self.window_var.set("（未偵測到開啟中的程式視窗）")
+            self.window_menu.configure(values=[tr(NO_WINDOW_LABEL)])
+            self.window_var.set(tr(NO_WINDOW_LABEL))
             return
 
         labels = []
@@ -717,7 +746,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self.window_var.set(cur if cur in self._window_map else labels[0])
 
     def refresh_microphones(self) -> None:
-        self.refresh_mic_btn.configure(state="disabled", text="掃描中...")
+        self.refresh_mic_btn.configure(state="disabled", text=tr("掃描中..."))
 
         def _worker() -> None:
             mics: List[str] = []
@@ -727,18 +756,18 @@ class RecorderTab(ctk.CTkScrollableFrame):
                 mics = []
 
             def _done() -> None:
-                self.refresh_mic_btn.configure(state="normal", text="重新掃描麥克風")
+                self.refresh_mic_btn.configure(state="normal", text=tr("重新掃描麥克風"))
                 if not mics:
-                    self.mic_menu.configure(values=["（未偵測到麥克風）"])
-                    self.mic_var.set("（未偵測到麥克風）")
-                    self.status_lbl.configure(text="未偵測到麥克風裝置，請確認耳機麥克風已正確連接至電腦。")
+                    self.mic_menu.configure(values=[tr(NO_MIC_LABEL)])
+                    self.mic_var.set(tr(NO_MIC_LABEL))
+                    self.status_lbl.configure(text=tr("未偵測到麥克風裝置，請確認耳機麥克風已正確連接至電腦。"))
                     return
                 self.mic_menu.configure(values=mics)
                 saved = self.settings.get("recorder_mic_device", "")
                 chosen = saved if saved in mics else mics[0]
                 self.mic_var.set(chosen)
                 self._save_options()
-                self.log_cb(f"已偵測到 {len(mics)} 組麥克風：" + "、".join(mics))
+                self.log_cb(tr("已偵測到 {count} 組麥克風：{names}", count=len(mics), names=tr("、").join(mics)))
 
             self._safe_after(0, _done)
 
@@ -746,35 +775,35 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
     def _choose_captures_dir(self) -> None:
         chosen = filedialog.askdirectory(
-            title="選擇截圖與錄影儲存資料夾",
+            title=tr("選擇截圖與錄影儲存資料夾"),
             initialdir=str(resolve_captures_dir()),
         )
         if not chosen:
             return
         chosen_path = Path(chosen)
         if not is_dir_writable(chosen_path):
-            msg = f"所選資料夾沒有寫入權限或無法建立檔案：{chosen}"
+            msg = tr("所選資料夾沒有寫入權限或無法建立檔案：{path}", path=chosen)
             self.status_lbl.configure(text=msg)
             self.log_cb(msg)
             return
         stored_val = format_captures_dir_for_storage(chosen_path)
         self.settings.set("captures_dir", stored_val)
         self.save_dir_lbl.configure(text=self._format_save_dir_text())
-        self.status_lbl.configure(text=f"已變更儲存資料夾為：{chosen}")
-        self.log_cb(f"已變更截圖與錄影儲存資料夾：{chosen}")
+        self.status_lbl.configure(text=tr("已變更儲存資料夾為：{path}", path=chosen))
+        self.log_cb(tr("已變更截圖與錄影儲存資料夾：{path}", path=chosen))
 
     def _reset_captures_dir(self) -> None:
         self.settings.set("captures_dir", "")
         self.save_dir_lbl.configure(text=self._format_save_dir_text())
-        self.status_lbl.configure(text=f"已恢復預設儲存資料夾：{get_captures_dir()}")
-        self.log_cb(f"已恢復預設儲存資料夾：{get_captures_dir()}")
+        self.status_lbl.configure(text=tr("已恢復預設儲存資料夾：{path}", path=get_captures_dir()))
+        self.log_cb(tr("已恢復預設儲存資料夾：{path}", path=get_captures_dir()))
 
     def _save_options(self) -> None:
-        mode_key = MODE_LABEL_TO_KEY.get(self.mode_var.get(), "fullscreen")
+        mode_key = self._mode_label_to_key.get(self.mode_var.get(), "fullscreen")
         fps_val = 60 if self.fps_var.get().startswith("60") else 30
-        q_key = QUALITY_LABEL_TO_KEY.get(self.quality_var.get(), "high")
+        q_key = self._quality_label_to_key.get(self.quality_var.get(), "high")
         mic_val = self.mic_var.get()
-        if mic_val.startswith("（"):
+        if _is_mic_placeholder(mic_val):
             mic_val = ""
         self.settings.update(
             {
@@ -792,7 +821,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
     def _build_options(self) -> Optional[ScreenRecordOptions]:
         self._save_options()
-        mode = MODE_LABEL_TO_KEY.get(self.mode_var.get(), "fullscreen")
+        mode = self._mode_label_to_key.get(self.mode_var.get(), "fullscreen")
         region = self._region
         target_title = ""
         target_hwnd = 0
@@ -800,24 +829,24 @@ class RecorderTab(ctk.CTkScrollableFrame):
         if mode == "window":
             win_info = self._window_map.get(self.window_var.get())
             if not win_info:
-                self.status_lbl.configure(text="請先按下「重新掃描程式」並選擇要錄製的程式視窗。")
+                self.status_lbl.configure(text=tr("請先按下「重新掃描程式」並選擇要錄製的程式視窗。"))
                 return None
             live_rect = focus_and_get_window_rect(win_info.hwnd)
             if not live_rect:
-                self.status_lbl.configure(text="所選程式視窗已關閉或無法定位，請按「重新掃描程式」更新清單。")
+                self.status_lbl.configure(text=tr("所選程式視窗已關閉或無法定位，請按「重新掃描程式」更新清單。"))
                 return None
             region = normalize_even_region(live_rect)
             target_title = win_info.title
             target_hwnd = win_info.hwnd
 
         mic_val = self.mic_var.get()
-        if mic_val.startswith("（"):
+        if _is_mic_placeholder(mic_val):
             mic_val = ""
         return ScreenRecordOptions(
             mode=mode,
             region=region,
             fps=60 if self.fps_var.get().startswith("60") else 30,
-            quality=QUALITY_LABEL_TO_KEY.get(self.quality_var.get(), "high"),
+            quality=self._quality_label_to_key.get(self.quality_var.get(), "high"),
             draw_mouse=bool(self.sw_mouse.get()),
             mic_enabled=bool(self.sw_mic.get()),
             mic_device=mic_val,
@@ -828,11 +857,11 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
     def _start_recording(self) -> None:
         if self.engine.is_busy():
-            self.status_lbl.configure(text="電腦螢幕錄影正在進行或合成封裝中，請稍候。")
+            self.status_lbl.configure(text=tr("電腦螢幕錄影正在進行或合成封裝中，請稍候。"))
             return
 
         if not self.binary_manager.check_status().recorder_ready:
-            self.status_lbl.configure(text="請先按下最上方「一鍵下載並安裝核心」安裝 FFmpeg 後，再開始錄影。")
+            self.status_lbl.configure(text=tr("請先按下最上方「一鍵下載並安裝核心」安裝 FFmpeg 後，再開始錄影。"))
             return
 
         opts = self._build_options()
@@ -840,18 +869,18 @@ class RecorderTab(ctk.CTkScrollableFrame):
             return
 
         if opts.mic_enabled and not opts.mic_device:
-            self.status_lbl.configure(text="已開啟麥克風旁白，但尚未偵測到可用麥克風；請按下「重新掃描麥克風」。")
+            self.status_lbl.configure(text=tr("已開啟麥克風旁白，但尚未偵測到可用麥克風；請按下「重新掃描麥克風」。"))
             return
 
         def _on_exit(code: int, saved_path) -> None:
             def _ui_done() -> None:
                 self._stop_timer()
                 self._active_target_hwnd = 0
-                self.start_btn.configure(state="normal", text="開始電腦螢幕錄影")
+                self.start_btn.configure(state="normal", text=tr("開始電腦螢幕錄影"))
                 if saved_path:
-                    self.status_lbl.configure(text=f"錄影已結束並保留影片：{saved_path.name}")
+                    self.status_lbl.configure(text=tr("錄影已結束並保留影片：{name}", name=saved_path.name))
                 else:
-                    self.status_lbl.configure(text=f"錄影已結束（狀態碼 {code}），可檢視執行紀錄。")
+                    self.status_lbl.configure(text=tr("錄影已結束（狀態碼 {code}），可檢視執行紀錄。", code=code))
 
             self._safe_after(0, _ui_done)
 
@@ -860,32 +889,32 @@ class RecorderTab(ctk.CTkScrollableFrame):
         if ok:
             self._record_start_ts = time.monotonic()
             self._active_target_hwnd = opts.target_hwnd if opts.mode == "window" else 0
-            self.start_btn.configure(state="disabled", text="錄影進行中...")
+            self.start_btn.configure(state="disabled", text=tr("錄影進行中..."))
             self._tick_timer()
             if bool(self.sw_minimize.get()):
                 self._safe_after(350, self.on_minimize_app)
 
     def _stop_recording(self) -> None:
         if not self.engine.is_recording():
-            self.status_lbl.configure(text="目前沒有進行中的電腦螢幕錄影。")
+            self.status_lbl.configure(text=tr("目前沒有進行中的電腦螢幕錄影。"))
             return
 
-        self.stop_btn.configure(state="disabled", text="儲存合成中...")
-        self.status_lbl.configure(text="正在安全封裝並合成 MP4 影片檔，請稍候...")
+        self.stop_btn.configure(state="disabled", text=tr("儲存合成中..."))
+        self.status_lbl.configure(text=tr("正在安全封裝並合成 MP4 影片檔，請稍候..."))
 
         def _worker() -> None:
-            msg = "停止錄影時發生未預期錯誤，請檢視執行紀錄。"
+            msg = tr("停止錄影時發生未預期錯誤，請檢視執行紀錄。")
             try:
                 _, msg, _ = self.engine.stop_recording(log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"停止錄影發生錯誤：{exc}"
+                msg = tr("停止錄影發生錯誤：{error}", error=exc)
                 self.log_cb(msg)
             finally:
                 def _done() -> None:
                     self._stop_timer()
                     self._active_target_hwnd = 0
-                    self.stop_btn.configure(state="normal", text="停止並儲存 MP4")
-                    self.start_btn.configure(state="normal", text="開始電腦螢幕錄影")
+                    self.stop_btn.configure(state="normal", text=tr("停止並儲存 MP4"))
+                    self.start_btn.configure(state="normal", text=tr("開始電腦螢幕錄影"))
                     self.status_lbl.configure(text=msg)
 
                 self._safe_after(0, _done)
@@ -903,11 +932,15 @@ class RecorderTab(ctk.CTkScrollableFrame):
         if self._active_target_hwnd:
             alive, minimized = is_window_alive_and_minimized(self._active_target_hwnd)
             if not alive:
-                extra = "（注意：目標程式視窗已關閉）"
+                extra = tr("（注意：目標程式視窗已關閉）")
             elif minimized:
-                extra = "（注意：目標程式視窗已最小化）"
+                extra = tr("（注意：目標程式視窗已最小化）")
         self.status_lbl.configure(
-            text=f"正在錄製電腦螢幕（{hrs:02d}:{mins:02d}:{secs:02d}）{extra} — 按下下方「停止並儲存 MP4」完成存檔"
+            text=tr(
+                "正在錄製電腦螢幕（{time}）{extra} — 按下下方「停止並儲存 MP4」完成存檔",
+                time=f"{hrs:02d}:{mins:02d}:{secs:02d}",
+                extra=extra,
+            )
         )
         self._timer_job = self.after(1000, self._tick_timer)
 
@@ -928,9 +961,9 @@ class RecorderTab(ctk.CTkScrollableFrame):
             cap_dir = resolve_captures_dir(log_cb=self.log_cb)
             cap_dir.mkdir(parents=True, exist_ok=True)
             os.startfile(str(cap_dir))
-            self.log_cb(f"已開啟錄影與截圖資料夾：{cap_dir}")
+            self.log_cb(tr("已開啟截圖與錄影資料夾：{path}", path=cap_dir))
         except Exception as exc:
-            self.log_cb(f"無法開啟資料夾：{exc}")
+            self.log_cb(tr("無法開啟資料夾：{error}", error=exc))
 
     def shutdown(self) -> None:
         """關閉主程式時安全停止錄影與計時器，確保 MP4 影片完整寫入。"""

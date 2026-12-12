@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 import customtkinter as ctk
 
+from config.i18n import tr
 from config.themes import CORNER_BTN, CORNER_CARD, FONT_FAMILY
 
 
@@ -25,7 +26,7 @@ class LogWindowManager:
         self._master = master
         self._theme = theme
         self._entries: List[str] = [
-            f"[{datetime.now().strftime('%H:%M:%S')}] QPhoneMirror 已就緒，請從左側選擇投影功能。"
+            f"[{datetime.now().strftime('%H:%M:%S')}] {tr('QPhoneMirror 已就緒，請從左側選擇投影功能。')}"
         ]
         self._queue: queue.Queue[str] = queue.Queue()
         self._poll_job: Optional[str] = None
@@ -101,7 +102,7 @@ class LogWindowManager:
             return
 
         win = ctk.CTkToplevel(self._master)
-        win.title("QPhoneMirror - 執行紀錄")
+        win.title(f"QPhoneMirror - {tr('執行紀錄')}")
         win.geometry("640x400")
         win.minsize(480, 300)
         win.transient(self._master)
@@ -112,7 +113,7 @@ class LogWindowManager:
 
         self._header_lbl = ctk.CTkLabel(
             top_row,
-            text="執行紀錄（供檢視連線狀態與錯誤排查）",
+            text=tr("執行紀錄（供檢視連線狀態與錯誤排查）"),
             font=(FONT_FAMILY, 14, "bold"),
             anchor="w",
         )
@@ -120,7 +121,7 @@ class LogWindowManager:
 
         self._copy_btn = ctk.CTkButton(
             top_row,
-            text="複製全部",
+            text=tr("複製全部"),
             width=82,
             height=28,
             corner_radius=CORNER_BTN,
@@ -131,7 +132,7 @@ class LogWindowManager:
 
         self._clear_btn = ctk.CTkButton(
             top_row,
-            text="清空",
+            text=tr("清空"),
             width=62,
             height=28,
             corner_radius=CORNER_BTN,
@@ -157,7 +158,7 @@ class LogWindowManager:
 
         self._close_btn = ctk.CTkButton(
             bottom_row,
-            text="關閉視窗",
+            text=tr("關閉視窗"),
             width=96,
             height=30,
             corner_radius=CORNER_BTN,

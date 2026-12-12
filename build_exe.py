@@ -89,7 +89,7 @@ def restore_user_data(backup_dir: Path, release_dir: Path) -> None:
 
 
 def sync_build_version() -> str:
-    """自動將 config/settings.py 與 README_使用說明.txt 的版本號更新為當日日期 (VYYYYMMDD)。"""
+    """自動將 config/settings.py 與中英文說明檔的版本號更新為當日日期 (VYYYYMMDD)。"""
     today_ver = f"V{datetime.now().strftime('%Y%m%d')}"
     today_year = datetime.now().strftime("%Y")
 
@@ -105,6 +105,13 @@ def sync_build_version() -> str:
         r_content = readme_file.read_text(encoding="utf-8")
         r_content = re.sub(r"版本：V\d{8}", f"版本：{today_ver}", r_content)
         readme_file.write_text(r_content, encoding="utf-8")
+
+    readme_en = ROOT / "README_English.txt"
+    if readme_en.is_file():
+        e_content = readme_en.read_text(encoding="utf-8")
+        e_content = re.sub(r"Version: V\d{8}", f"Version: {today_ver}", e_content)
+        e_content = re.sub(r"\(c\) \d{4} Studio0808", f"(c) {today_year} Studio0808", e_content)
+        readme_en.write_text(e_content, encoding="utf-8")
 
     return today_ver
 
@@ -177,8 +184,9 @@ def build() -> None:
         "bcrypt",
         "--exclude-module",
         "simplejson",
+        # 執行時只需要視窗圖示；README 截圖（assets/screenshots）不打包進 exe
         "--add-data",
-        f"{ASSETS_DIR};assets",
+        f"{ICON_PATH};assets",
         str(ROOT / "main.py"),
     ]
 
@@ -242,9 +250,10 @@ def _assemble_release(built_dir: Path, release_dir: Path, version: str) -> tuple
         shutil.rmtree(cap_dir, ignore_errors=True)
     cap_dir.mkdir(parents=True, exist_ok=True)
 
-    readme_src = ROOT / "README_使用說明.txt"
-    if readme_src.exists():
-        shutil.copy2(readme_src, release_dir / readme_src.name)
+    for readme_name in ("README_使用說明.txt", "README_English.txt"):
+        readme_src = ROOT / readme_name
+        if readme_src.exists():
+            shutil.copy2(readme_src, release_dir / readme_src.name)
 
     license_src = ROOT / "LICENSE"
     if license_src.exists():

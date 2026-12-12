@@ -127,7 +127,9 @@ def resolve_captures_dir(log_cb: Optional[Callable[[str], None]] = None) -> Path
                 return candidate
         if log_cb:
             try:
-                log_cb(f"自訂儲存資料夾不存在或沒有寫入權限（{candidate}），已自動回退至預設目錄：{default_dir}")
+                from config.i18n import tr  # 延後匯入：config.i18n 依賴本模組
+
+                log_cb(tr("自訂儲存資料夾不存在或沒有寫入權限（{path}），已自動回退至預設目錄：{default}", path=candidate, default=default_dir))
             except Exception:
                 pass
 

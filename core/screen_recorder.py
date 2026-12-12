@@ -23,6 +23,7 @@ from typing import Callable, Deque, List, Optional, Tuple
 import numpy as np
 import psutil
 
+from config.i18n import tr
 from config.settings import resolve_captures_dir, set_hidden_attribute
 from core.binary_manager import BinaryManager
 from core.window_finder import get_primary_monitor_bounds, get_virtual_screen_bounds
@@ -226,7 +227,7 @@ class _WasapiWavRecorder:
             except Exception:
                 pass
 
-        label = "系統聲音" if self.is_loopback else "麥克風"
+        label = tr("系統聲音") if self.is_loopback else tr("麥克風")
         silence_bytes = np.zeros((CHUNK_FRAMES, CHANNELS), dtype=np.int16).tobytes()
         chunk_sec = CHUNK_FRAMES / float(SAMPLE_RATE)
 
@@ -236,7 +237,7 @@ class _WasapiWavRecorder:
             if self.is_loopback:
                 spk = sc.default_speaker()
                 if spk is None:
-                    raise RuntimeError("找不到預設系統喇叭裝置")
+                    raise RuntimeError(tr("找不到預設系統喇叭裝置"))
                 mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
             else:
                 mic = None
@@ -247,10 +248,10 @@ class _WasapiWavRecorder:
                 if mic is None:
                     mic = sc.default_microphone()
                     if mic is None:
-                        raise RuntimeError("找不到可用麥克風裝置")
+                        raise RuntimeError(tr("找不到可用麥克風裝置"))
                     if self.device_name:
                         self._notify(
-                            f"提示：找不到指定的麥克風「{self.device_name}」，已自動改用系統預設麥克風「{mic.name}」。"
+                            tr("提示：找不到指定的麥克風「{name}」，已自動改用系統預設麥克風「{default}」。", name=self.device_name, default=mic.name)
                         )
 
             with wave.open(str(self.out_wav), "wb") as wf:
@@ -285,7 +286,7 @@ class _WasapiWavRecorder:
                                 self.frames_written += len(pcm)
                 except Exception as exc:
                     self.error = str(exc)
-                    self._notify(f"注意：{label}在錄影中途發生中斷（{exc}），已自動以靜音補齊並持續錄製完整畫面。")
+                    self._notify(tr("注意：{label}在錄影中途發生中斷（{error}），已自動以靜音補齊並持續錄製完整畫面。", label=label, error=exc))
                     # 若已寫入部分音訊，持續補寫靜音直到手動停止，確保音軌完整不截斷影片
                     if self.frames_written > 0:
                         next_tick = time.perf_counter()
@@ -297,7 +298,7 @@ class _WasapiWavRecorder:
                             self._stop_event.wait(timeout=wait_s)
         except Exception as exc:
             self.error = str(exc)
-            self._notify(f"注意：{label}初始化失敗（{exc}），本次錄影將保留畫面。")
+            self._notify(tr("注意：{label}初始化失敗（{error}），本次錄影將保留畫面。", label=label, error=exc))
         finally:
             if com_inited and sys.platform == "win32":
                 try:
@@ -399,9 +400,9 @@ class ScreenRecorderEngine:
             import soundcard as sc
 
             spk = sc.default_speaker()
-            return str(spk.name) if spk else "系統預設喇叭"
+            return str(spk.name) if spk else tr("系統預設喇叭")
         except Exception:
-            return "系統預設喇叭"
+            return tr("系統預設喇叭")
 
     def build_ffmpeg_command(
         self,
@@ -490,11 +491,11 @@ class ScreenRecorderEngine:
     ) -> tuple[bool, str, Optional[Path]]:
         """啟動高畫質電腦螢幕錄影（支援系統聲音內錄與耳機麥克風雙軌收音）。"""
         if self.is_busy():
-            return False, "前一段錄影正在進行或合成封裝中，請稍候完成後再開始新錄影。", self._output_path
+            return False, tr("前一段錄影正在進行或合成封裝中，請稍候完成後再開始新錄影。"), self._output_path
 
         ffmpeg = self.binary_manager.get_ffmpeg_path()
         if not ffmpeg:
-            msg = "尚未安裝 FFmpeg 錄影核心，請先按下上方「一鍵下載並安裝核心」。"
+            msg = tr("尚未安裝 FFmpeg 錄影核心，請先按下上方「一鍵下載並安裝核心」。")
             self._log(log_cb, msg)
             return False, msg, None
 
@@ -503,7 +504,7 @@ class ScreenRecorderEngine:
             captures_dir = resolve_captures_dir(log_cb=log_cb)
             captures_dir.mkdir(parents=True, exist_ok=True)
         except Exception as exc:
-            msg = f"無法存取錄影儲存資料夾：{exc}"
+            msg = tr("無法存取錄影儲存資料夾：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg, None
 
@@ -512,7 +513,7 @@ class ScreenRecorderEngine:
         if options.mode in ("region", "window"):
             resolved_region = clamp_region_to_virtual_screen(options.region)
             if resolved_region is None:
-                msg = "錄影區域超出螢幕範圍或尺寸小於 64x64，請重新框選或將目標視窗移回螢幕內。"
+                msg = tr("錄影區域超出螢幕範圍或尺寸小於 64x64，請重新框選或將目標視窗移回螢幕內。")
                 self._log(log_cb, msg)
                 return False, msg, None
         else:
@@ -530,7 +531,7 @@ class ScreenRecorderEngine:
                 temp_dir = Path(tempfile.mkdtemp(prefix=TEMP_DIR_PREFIX, dir=str(captures_dir)))
                 set_hidden_attribute(temp_dir)
             except Exception as exc:
-                msg = f"無法建立錄影暫存資料夾：{exc}"
+                msg = tr("無法建立錄影暫存資料夾：{error}", error=exc)
                 self._log(log_cb, msg)
                 return False, msg, None
 
@@ -556,21 +557,21 @@ class ScreenRecorderEngine:
         )
 
         if options.mode == "fullscreen":
-            mode_txt = f"全螢幕 {resolved_region[2]}x{resolved_region[3]}"
+            mode_txt = tr("全螢幕 {size}", size=f"{resolved_region[2]}x{resolved_region[3]}")
         elif options.mode == "window":
-            w_name = options.target_window_title[:24] or "指定程式視窗"
-            mode_txt = f"指定視窗（{w_name}）"
+            w_name = options.target_window_title[:24] or tr("指定程式視窗")
+            mode_txt = tr("指定視窗（{name}）", name=w_name)
         else:
-            mode_txt = f"自訂區域 {resolved_region[2]}x{resolved_region[3]}"
+            mode_txt = tr("自訂區域 {size}", size=f"{resolved_region[2]}x{resolved_region[3]}")
 
         audio_tags = []
         if options.system_audio:
-            audio_tags.append("系統聲音內錄")
+            audio_tags.append(tr("系統聲音內錄"))
         if options.mic_enabled and options.mic_device.strip():
-            audio_tags.append(f"麥克風：{options.mic_device.strip()}")
-        audio_summary = " ＋ ".join(audio_tags) if audio_tags else "純畫面無聲"
+            audio_tags.append(tr("麥克風：{name}", name=options.mic_device.strip()))
+        audio_summary = tr(" ＋ ").join(audio_tags) if audio_tags else tr("純畫面無聲")
 
-        self._log(log_cb, f"開始電腦螢幕錄影（{mode_txt} / {options.fps}FPS / {audio_summary}），目標：{final_out.name}")
+        self._log(log_cb, tr("開始電腦螢幕錄影（{mode} / {fps}FPS / {audio}），目標：{file}", mode=mode_txt, fps=options.fps, audio=audio_summary, file=final_out.name))
         self._stopping = False
 
         try:
@@ -597,7 +598,7 @@ class ScreenRecorderEngine:
             for rec in audio_recorders:
                 rec.stop()
             self._cleanup_temp(temp_dir)
-            msg = f"啟動電腦螢幕錄影失敗：{exc}"
+            msg = tr("啟動電腦螢幕錄影失敗：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg, None
 
@@ -615,7 +616,7 @@ class ScreenRecorderEngine:
             daemon=True,
         )
         watcher.start()
-        return True, f"正在錄製電腦螢幕（{mode_txt} / {audio_summary}）", final_out
+        return True, tr("正在錄製電腦螢幕（{mode} / {audio}）", mode=mode_txt, audio=audio_summary), final_out
 
     def _watch_process(
         self,
@@ -667,20 +668,20 @@ class ScreenRecorderEngine:
             saved_path: Optional[Path] = None
             if temp_dir and video_temp and video_temp != final_out:
                 if video_temp.is_file() and video_temp.stat().st_size > 1024:
-                    rescue_path = final_out.with_name(f"{final_out.stem}_中斷保留.mp4")
+                    rescue_path = final_out.with_name(f"{final_out.stem}{tr('_中斷保留')}.mp4")
                     try:
                         if not self._remux_to_standard_mp4(video_temp, rescue_path):
                             shutil.move(str(video_temp), str(rescue_path))
                         saved_path = rescue_path
-                        self._log(log_cb, f"已搶救意外中斷前的錄影畫面：{rescue_path.name}")
+                        self._log(log_cb, tr("已搶救意外中斷前的錄影畫面：{file}", file=rescue_path.name))
                     except Exception as exc:
-                        self._log(log_cb, f"搶救暫存影片失敗：{exc}")
+                        self._log(log_cb, tr("搶救暫存影片失敗：{error}", error=exc))
                 self._cleanup_temp(temp_dir)
             elif final_out.is_file() and final_out.stat().st_size > 1024:
                 saved_path = final_out
 
-            reason_hint = f"（{tail_lines[-1]}）" if tail_lines else ""
-            self._log(log_cb, f"電腦螢幕錄影意外中止（狀態碼 {code}）{reason_hint}，請檢視執行紀錄確認原因。")
+            reason_hint = tr("（{reason}）", reason=tail_lines[-1]) if tail_lines else ""
+            self._log(log_cb, tr("電腦螢幕錄影意外中止（狀態碼 {code}）{reason}，請檢視執行紀錄確認原因。", code=code, reason=reason_hint))
             if on_exit:
                 try:
                     on_exit(code, saved_path)
@@ -708,7 +709,7 @@ class ScreenRecorderEngine:
                 recorders = list(self._audio_recorders)
                 video_start_perf = self._video_start_perf
                 if not proc or proc.poll() is not None:
-                    return False, "目前沒有進行中的電腦螢幕錄影。", final_out
+                    return False, tr("目前沒有進行中的電腦螢幕錄影。"), final_out
                 # 鎖定收尾狀態，防止重複呼叫 stop_recording 或關閉程式中斷混流
                 self._stopping = True
                 self._finalizing = True
@@ -718,11 +719,11 @@ class ScreenRecorderEngine:
             wait_ev.wait()
             saved = self._last_saved_path
             if saved and saved.is_file():
-                return True, f"錄影已完成並儲存：{saved.name}", saved
-            return True, "錄影已完成收尾。", saved
+                return True, tr("錄影已完成並儲存：{name}", name=saved.name), saved
+            return True, tr("錄影已完成收尾。"), saved
 
         try:
-            self._log(log_cb, "正在結束錄影並封裝 MP4 影片檔，請稍候...")
+            self._log(log_cb, tr("正在結束錄影並封裝 MP4 影片檔，請稍候..."))
 
             # 先安全結束 FFmpeg（讓音訊完整涵蓋到最後一幀），再停止 WASAPI 錄音
             try:
@@ -767,9 +768,9 @@ class ScreenRecorderEngine:
                 ]
                 for r in recorders:
                     if r.error:
-                        self._log(log_cb, f"音訊收錄提示：{r.error}")
+                        self._log(log_cb, tr("音訊收錄提示：{error}", error=r.error))
                     if r.discontinuity_count > 0:
-                        self._log(log_cb, f"音訊緩衝提醒：錄影期間發生 {r.discontinuity_count} 次微小音訊中斷。")
+                        self._log(log_cb, tr("音訊緩衝提醒：錄影期間發生 {count} 次微小音訊中斷。", count=r.discontinuity_count))
 
                 if video_temp.is_file() and valid_recorders:
                     with self._lock:
@@ -786,18 +787,20 @@ class ScreenRecorderEngine:
                     if mux_ok:
                         self._cleanup_temp(temp_dir)
                     else:
-                        rescued = final_out.with_name(f"{final_out.stem}_無音訊.mp4")
+                        rescued = final_out.with_name(f"{final_out.stem}{tr('_無音訊')}.mp4")
                         try:
                             final_out.parent.mkdir(parents=True, exist_ok=True)
                             shutil.move(str(video_temp), str(rescued))
                             self._cleanup_temp(temp_dir)
                             self._last_saved_path = rescued
-                            msg = f"音訊合成失敗（{mux_err}），已保留完整純畫面影片：{rescued.name}"
+                            msg = tr("音訊合成失敗（{error}），已保留完整純畫面影片：{name}", error=mux_err, name=rescued.name)
                             self._log(log_cb, msg)
                             return True, msg, rescued
                         except Exception as move_exc:
                             self._last_saved_path = video_temp
-                            msg = f"音訊合成失敗且搬移暫存檔異常（{move_exc}），原始影片保留於：{video_temp}"
+                            msg = tr(
+                                "音訊合成失敗且搬移暫存檔異常（{error}），原始影片保留於：{path}", error=move_exc, path=video_temp
+                            )
                             self._log(log_cb, msg)
                             return False, msg, video_temp
                 elif video_temp.is_file():
@@ -809,7 +812,7 @@ class ScreenRecorderEngine:
                         self._cleanup_temp(temp_dir)
                     except Exception as move_exc:
                         self._last_saved_path = video_temp
-                        msg = f"無法將錄影檔搬移至目的地（{move_exc}），原始影片已保留於：{video_temp}"
+                        msg = tr("無法將錄影檔搬移至目的地（{error}），原始影片已保留於：{path}", error=move_exc, path=video_temp)
                         self._log(log_cb, msg)
                         return False, msg, video_temp
                 else:
@@ -817,16 +820,16 @@ class ScreenRecorderEngine:
 
             if final_out and final_out.is_file() and final_out.stat().st_size > 1024:
                 self._last_saved_path = final_out
-                msg = f"錄影已完成並儲存至：{final_out}"
+                msg = tr("錄影已完成並儲存至：{path}", path=final_out)
                 self._log(log_cb, msg)
-                ui_msg = f"錄影已完成並儲存：{final_out.name}"
+                ui_msg = tr("錄影已完成並儲存：{name}", name=final_out.name)
                 if self._is_mostly_black(final_out, elapsed_sec):
-                    self._log(log_cb, BLACK_SCREEN_HINT)
-                    ui_msg = f"{ui_msg}。{BLACK_SCREEN_HINT}"
+                    self._log(log_cb, tr(BLACK_SCREEN_HINT))
+                    ui_msg = f"{ui_msg}{tr('。')}{tr(BLACK_SCREEN_HINT)}"
                 return True, ui_msg, final_out
 
             self._last_saved_path = None
-            msg = "已停止錄影（未產生有效檔案，請檢視執行紀錄）。"
+            msg = tr("已停止錄影（未產生有效檔案，請檢視執行紀錄）。")
             self._log(log_cb, msg)
             return False, msg, final_out
         finally:
@@ -853,10 +856,10 @@ class ScreenRecorderEngine:
         """
         ffmpeg = self.binary_manager.get_ffmpeg_path()
         if not ffmpeg:
-            return False, "找不到 FFmpeg 執行檔"
+            return False, tr("找不到 FFmpeg 執行檔")
 
         wav_paths = [r.out_wav for r in recorders]
-        self._log(log_cb, f"正在高速合成畫面與 {len(wav_paths)} 條音訊軌至 MP4...")
+        self._log(log_cb, tr("正在高速合成畫面與 {count} 條音訊軌至 MP4...", count=len(wav_paths)))
 
         mux_tmp = final_out.with_name(f"{final_out.stem}.muxing.mp4")
         cmd: List[str] = [str(ffmpeg), "-y", "-hide_banner", "-loglevel", "warning", "-i", str(video_path)]
@@ -900,16 +903,16 @@ class ScreenRecorderEngine:
                 os.replace(mux_tmp, final_out)
                 return True, ""
 
-            err_msg = res.stderr.strip() or f"FFmpeg 回傳狀態碼 {res.returncode}"
-            self._log(log_cb, f"音訊混流失敗：{err_msg}")
+            err_msg = res.stderr.strip() or tr("FFmpeg 回傳狀態碼 {code}", code=res.returncode)
+            self._log(log_cb, tr("音訊混流失敗：{error}", error=err_msg))
             mux_tmp.unlink(missing_ok=True)
             return False, err_msg
         except subprocess.TimeoutExpired:
-            self._log(log_cb, f"音訊混流逾時（超過 {mux_timeout} 秒）。")
+            self._log(log_cb, tr("音訊混流逾時（超過 {seconds} 秒）。", seconds=mux_timeout))
             mux_tmp.unlink(missing_ok=True)
-            return False, "音訊合成逾時"
+            return False, tr("音訊合成逾時")
         except Exception as exc:
-            self._log(log_cb, f"音訊混流發生錯誤：{exc}")
+            self._log(log_cb, tr("音訊混流發生錯誤：{error}", error=exc))
             mux_tmp.unlink(missing_ok=True)
             return False, str(exc)
 
@@ -923,10 +926,10 @@ class ScreenRecorderEngine:
         """計算每條音軌開始收錄時間與畫面第一格的時間差（秒），並寫入執行紀錄供排查。"""
         if first_frame_perf is not None:
             video_t0 = first_frame_perf
-            source = "實測第一格時間"
+            source = tr("實測第一格時間")
         elif video_start_perf:
             video_t0 = video_start_perf + FALLBACK_FIRST_FRAME_DELAY_SEC
-            source = "估計值"
+            source = tr("估計值")
         else:
             return [0.0] * len(recorders)
 
@@ -938,10 +941,10 @@ class ScreenRecorderEngine:
                 continue
             off = rec.start_perf - video_t0
             offsets.append(off)
-            label = "系統聲音" if getattr(rec, "is_loopback", False) else "麥克風"
+            label = tr("系統聲音") if getattr(rec, "is_loopback", False) else tr("麥克風")
             notes.append(f"{label} {off * 1000:+.0f} ms")
         if notes:
-            self._log(log_cb, f"音畫同步校正（{source}）：{'、'.join(notes)}")
+            self._log(log_cb, tr("音畫同步校正（{source}）：{notes}", source=source, notes=tr("、").join(notes)))
         return offsets
 
     def _remux_to_standard_mp4(self, src: Path, dst: Path, elapsed_sec: float = 60.0) -> bool:
@@ -1056,7 +1059,7 @@ class ScreenRecorderEngine:
                 video = temp_dir / "video_only.mp4"
                 if video.is_file() and video.stat().st_size > 1024:
                     started = datetime.fromtimestamp(temp_dir.stat().st_ctime)
-                    target = _unique_output_path(base_dir, "ScreenRecord", "_中斷復原.mp4", when=started)
+                    target = _unique_output_path(base_dir, "ScreenRecord", f"{tr('_中斷復原')}.mp4", when=started)
                     # WAV 每次寫入都會即時更新檔頭，程式被強制結束後仍可讀取，優先連同聲音一起救回
                     wav_tracks = [
                         SimpleNamespace(out_wav=w)
@@ -1070,9 +1073,9 @@ class ScreenRecorderEngine:
                         if not muxed and not self._remux_to_standard_mp4(video, target):
                             shutil.move(str(video), str(target))
                         recovered.append(target)
-                        self._log(log_cb, f"已救回上次未正常結束的錄影：{target.name}")
+                        self._log(log_cb, tr("已救回上次未正常結束的錄影：{file}", file=target.name))
                     except Exception as exc:
-                        self._log(log_cb, f"暫存錄影目前無法救回（{exc}），將於下次啟動再試：{temp_dir}")
+                        self._log(log_cb, tr("暫存錄影目前無法救回（{error}），將於下次啟動再試：{path}", error=exc, path=temp_dir))
                         continue
                 self._cleanup_temp(temp_dir)
         return recovered

@@ -7,10 +7,11 @@
 [![License](https://img.shields.io/badge/License-MIT-1B825B?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/badge/Version-V20261212-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 
-**QPhoneMirror** 是一款專為 Windows 設計的**免費、開源、免安裝、100% 台灣繁體中文**跨平台手機投影與高畫質電腦螢幕錄影工具。
+**QPhoneMirror** 是一款專為 Windows 設計的**免費、開源、免安裝**跨平台手機投影與高畫質電腦螢幕錄影工具，介面支援**繁體中文與英文**。
 
 - **完全免費、無廣告、無浮水印、手機端不須安裝任何 App**
 - **一鍵自動下載核心**：首次使用時一鍵從官方 GitHub 下載對應開源核心（Scrcpy / UxPlay / FFmpeg），完成後即可永久離線使用；之後也能從左下角「更新核心」個別更新為官方最新版
+- **中英雙語介面**：首次啟動依 Windows 顯示語言自動選擇，也可從左下角「主題與語言」切換（重新啟動後套用）
 - **三套高對比主題即時切換**：櫻花薄荷・可愛清新 ／ 森林燕麥・北歐清新 ／ 星空軟糖・柔和夜色（全介面按鈕與文字皆達 WCAG ≥ 4.5:1 清晰對比）
 
 ![QPhoneMirror 三套高對比質感主題展示](assets/screenshots/07_themes_showcase.png)
@@ -100,10 +101,15 @@ QPhoneMirror/
 ├── main.py                      # 程式進入點
 ├── build_exe.py                 # PyInstaller 一鍵打包腳本（乾淨虛擬環境、自動更新版本號、產出 .zip 與 SHA-256）
 ├── requirements.txt             # Python 相依套件清單（鎖定實測版本）
-├── README_使用說明.txt           # 隨免安裝包附帶的離線純文字說明
+├── README_使用說明.txt           # 隨免安裝包附帶的離線純文字說明（中文）
+├── README_English.txt           # 隨免安裝包附帶的離線純文字說明（英文）
 ├── config/
+│   ├── i18n.py                  # 介面語言判斷與 tr() 翻譯函式
+│   ├── locale_en.py             # 英文介面對照表與英文版操作說明
 │   ├── settings.py              # 路徑解析、儲存資料夾容錯與原子寫入設定管理
 │   └── themes.py                # 3 套高對比主題配色規範
+├── tools/
+│   └── check_i18n.py            # 檢查英文對照是否完整、佔位符是否一致
 ├── core/
 │   ├── binary_manager.py        # Scrcpy / UxPlay / FFmpeg 檢測、一鍵下載、SHA-256 驗證與 Zip Slip 防護
 │   ├── android_engine.py        # ADB 裝置管理、Wi-Fi 配對、Scrcpy 投影、安全傳檔與優雅關閉

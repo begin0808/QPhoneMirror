@@ -12,11 +12,12 @@ from typing import Any, Callable, Dict, Optional
 
 import customtkinter as ctk
 
+from config.i18n import tr
 from config.settings import get_app_dir
 from config.themes import CORNER_BTN, CORNER_CARD, FONT_FAMILY
 from core.binary_manager import BinaryManager
 
-# (核心代號, 顯示名稱, 說明)
+# (核心代號, 顯示名稱, 說明)；文字於建立視窗時才經 tr() 轉為目前語言
 CORE_ROWS = (
     ("android", "安卓投影核心（Scrcpy + ADB）", "安卓手機投影、截圖、傳檔與無線連線"),
     ("ios", "蘋果 AirPlay 核心（UxPlay 攜帶版）", "iPhone / iPad 螢幕鏡像輸出"),
@@ -72,7 +73,7 @@ class CoreUpdateDialog:
             return
 
         win = ctk.CTkToplevel(self._master)
-        win.title("QPhoneMirror - 更新核心")
+        win.title(f"QPhoneMirror - {tr('更新或重新安裝核心')}")
         win.geometry("600x430")
         win.minsize(520, 400)
         win.transient(self._master)
@@ -80,7 +81,7 @@ class CoreUpdateDialog:
 
         self._header_lbl = ctk.CTkLabel(
             win,
-            text="更新或重新安裝核心",
+            text=tr("更新或重新安裝核心"),
             font=(FONT_FAMILY, 15, "bold"),
             anchor="w",
         )
@@ -88,7 +89,7 @@ class CoreUpdateDialog:
 
         self._hint_lbl = ctk.CTkLabel(
             win,
-            text="會從官方發布庫下載最新版，驗證完整後才替換舊版；下載失敗時原本的核心保持不變。",
+            text=tr("會從官方發布庫下載最新版，驗證完整後才替換舊版；下載失敗時原本的核心保持不變。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             justify="left",
@@ -97,7 +98,8 @@ class CoreUpdateDialog:
         self._hint_lbl.pack(fill="x", padx=16, pady=(0, 10))
 
         self._rows.clear()
-        for key, title, desc in CORE_ROWS:
+        for key, title_zh, desc_zh in CORE_ROWS:
+            title, desc = tr(title_zh), tr(desc_zh)
             card = ctk.CTkFrame(win, corner_radius=CORNER_CARD, border_width=1)
             card.pack(fill="x", padx=14, pady=(0, 8))
             text_col = ctk.CTkFrame(card, fg_color="transparent")
@@ -108,7 +110,7 @@ class CoreUpdateDialog:
             state_lbl.pack(fill="x")
             btn = ctk.CTkButton(
                 card,
-                text="重新下載更新",
+                text=tr("重新下載更新"),
                 width=128,
                 height=32,
                 corner_radius=CORNER_BTN,
@@ -126,7 +128,7 @@ class CoreUpdateDialog:
 
         self._close_btn = ctk.CTkButton(
             win,
-            text="關閉視窗",
+            text=tr("關閉視窗"),
             width=96,
             height=30,
             corner_radius=CORNER_BTN,
@@ -187,12 +189,12 @@ class CoreUpdateDialog:
     @staticmethod
     def _describe(path: Optional[Path]) -> str:
         if path is None:
-            return "尚未安裝"
+            return tr("尚未安裝")
         try:
             rel = Path(path).resolve().relative_to(get_app_dir().resolve())
-            return f"已安裝：{rel.as_posix()}"
+            return tr("已安裝：{path}", path=rel.as_posix())
         except Exception:
-            return f"使用系統既有版本：{path}"
+            return tr("使用系統既有版本：{path}", path=path)
 
     def refresh(self) -> None:
         if not self._is_open():
@@ -205,10 +207,10 @@ class CoreUpdateDialog:
         }
         for key, row in self._rows.items():
             installed = paths.get(key) is not None
-            row["state"].configure(text=f"{row['desc']}｜{self._describe(paths.get(key))}")
-            label = "重新下載更新" if installed else "下載安裝"
+            row["state"].configure(text=f"{row['desc']}{tr('｜')}{self._describe(paths.get(key))}")
+            label = tr("重新下載更新") if installed else tr("下載安裝")
             if self._busy_key == key:
-                row["btn"].configure(state="disabled", text="下載安裝中...")
+                row["btn"].configure(state="disabled", text=tr("下載安裝中..."))
             else:
                 row["btn"].configure(state="disabled" if self._busy_key else "normal", text=label)
 
@@ -241,7 +243,7 @@ class CoreUpdateDialog:
         reason = self._block_reason(key)
         tab = self._tab_lookup(key)
         if reason is None and tab is not None and getattr(tab, "_downloading", False):
-            reason = "分頁內的一鍵下載正在進行中，請等待完成。"
+            reason = tr("分頁內的一鍵下載正在進行中，請等待完成。")
         if reason:
             self._set_status(reason)
             return
@@ -249,13 +251,13 @@ class CoreUpdateDialog:
         try:
             self._before_install(key)
         except Exception as exc:
-            self._log(f"更新核心前的準備步驟發生錯誤：{exc}")
+            self._log(tr("更新核心前的準備步驟發生錯誤：{error}", error=exc))
 
         self._busy_key = key
         if tab is not None:
             tab._downloading = True
         self._set_progress(0.02)
-        self._set_status("正在準備下載...")
+        self._set_status(tr("正在準備下載..."))
         self.refresh()
 
         downloader = {
@@ -268,11 +270,11 @@ class CoreUpdateDialog:
             self._safe_after(lambda v=val, t=text: (self._set_progress(v), self._set_status(t)))
 
         def _worker() -> None:
-            ok, msg = False, "下載安裝發生未預期的錯誤。"
+            ok, msg = False, tr("下載安裝發生未預期的錯誤。")
             try:
                 ok, msg = downloader(progress_cb=_progress, log_cb=self._log)
             except Exception as exc:
-                msg = f"下載安裝失敗：{exc}"
+                msg = tr("下載安裝失敗：{error}", error=exc)
 
             def _done() -> None:
                 self._busy_key = None

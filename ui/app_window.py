@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
+import os
+import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -27,12 +29,14 @@ from config.settings import (
     get_default_captures_dir,
     resolve_captures_dir,
 )
+from config.i18n import LANG_ZH, LANGUAGE_DISPLAY_NAMES, get_language, is_english, tr
 from config.themes import (
     CORNER_BTN,
     CORNER_CARD,
     CORNER_INPUT,
     FONT_FAMILY,
     get_theme,
+    get_theme_display_name,
     get_theme_display_names,
     get_theme_id_by_display_name,
 )
@@ -66,7 +70,7 @@ class QPhoneMirrorApp(ctk.CTk):
         self.theme: Dict[str, Any] = get_theme(self.current_theme_id)
         ctk.set_appearance_mode(self.theme["appearance_mode"])
 
-        self.title(f"{APP_NAME} 跨平台手機投影工具 {APP_VERSION}")
+        self.title(f"{APP_NAME} {tr('跨平台手機投影工具')} {APP_VERSION}")
         self.geometry("1020x740")
         self.minsize(900, 640)
         self._try_set_icon()
@@ -80,6 +84,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self._active_tab = "android"
         self._closing = False
+        self._restart_requested = False
         self._build_layout()
         self.core_update = CoreUpdateDialog(
             self,
@@ -124,14 +129,17 @@ class QPhoneMirrorApp(ctk.CTk):
                 dirs = [resolve_captures_dir(), get_default_captures_dir()]
                 recovered = self.recorder_engine.recover_orphan_recordings(dirs, log_cb=self.log_manager.append)
             except Exception as exc:
-                self.log_manager.append(f"檢查殘留錄影暫存檔時發生錯誤：{exc}")
+                self.log_manager.append(tr("檢查殘留錄影暫存檔時發生錯誤：{error}", error=exc))
 
             if not recovered:
                 return
-            names = "、".join(p.name for p in recovered[:3])
+            names = tr("、").join(p.name for p in recovered[:3])
             if len(recovered) > 3:
-                names += f" 等 {len(recovered)} 個檔案"
-            notice = f"已救回上次程式未正常結束時的錄影：{names}（可按「開啟錄影資料夾」查看，影片最後約 2 秒可能遺失）。"
+                names += tr(" 等 {count} 個檔案", count=len(recovered))
+            notice = tr(
+                "已救回上次程式未正常結束時的錄影：{names}（可按「開啟錄影資料夾」查看，影片最後約 2 秒可能遺失）。",
+                names=names,
+            )
 
             def _show() -> None:
                 try:
@@ -211,31 +219,33 @@ class QPhoneMirrorApp(ctk.CTk):
             font=(FONT_FAMILY, 20, "bold"),
             anchor="w",
         )
-        self.brand_title.pack(fill="x", padx=16, pady=(12, 8))
+        self.brand_title.pack(fill="x", padx=16, pady=(10, 6))
 
         self.brand_divider = ctk.CTkFrame(self.sidebar, height=1)
         self.brand_divider.pack(fill="x", padx=14, pady=(0, 8))
 
         self.nav_buttons: Dict[str, ctk.CTkButton] = {}
         nav_items = [
-            ("android", "  安卓手機投影", self._menu_icons["android"]),
-            ("ios", "  蘋果 AirPlay", self._menu_icons["ios"]),
-            ("recorder", "  電腦螢幕錄影", self._menu_icons["recorder"]),
-            ("guide", "  操作說明", self._menu_icons["guide"]),
+            ("android", "  " + tr("安卓手機投影"), self._menu_icons["android"]),
+            ("ios", "  " + tr("蘋果 AirPlay"), self._menu_icons["ios"]),
+            ("recorder", "  " + tr("電腦螢幕錄影"), self._menu_icons["recorder"]),
+            ("guide", "  " + tr("操作說明"), self._menu_icons["guide"]),
         ]
+        # 英文名稱較長（如 Android Mirroring），略縮字級以免在固定寬度的側邊欄中擠壓圖示
+        nav_font_size = 13 if is_english() else 14
         for key, label, icon_img in nav_items:
             btn = ctk.CTkButton(
                 self.sidebar,
                 text=label,
                 image=icon_img,
                 compound="left",
-                height=42,
+                height=40,
                 corner_radius=CORNER_BTN,
-                font=(FONT_FAMILY, 14, "bold"),
+                font=(FONT_FAMILY, nav_font_size, "bold"),
                 anchor="w",
                 command=lambda k=key: self._switch_tab(k),
             )
-            btn.pack(fill="x", padx=12, pady=4)
+            btn.pack(fill="x", padx=12, pady=3)
             self.nav_buttons[key] = btn
 
         # 左側選單最下方：版權宣告（可點選前往官網）
@@ -249,10 +259,11 @@ class QPhoneMirrorApp(ctk.CTk):
         )
         self.copyright_prefix.pack(side="left")
 
+        # 工作室名稱含中文，固定使用正黑體，英文介面（Segoe UI）下才不會以替代字型顯示
         self.studio_link = ctk.CTkLabel(
             self.copyright_box,
             text=STUDIO_NAME,
-            font=(FONT_FAMILY, 10, "underline"),
+            font=("Microsoft JhengHei UI", 10, "underline"),
             cursor="hand2",
         )
         self.studio_link.pack(side="left")
@@ -268,19 +279,19 @@ class QPhoneMirrorApp(ctk.CTk):
         self.fb_link.pack(side="left", padx=(6, 0))
         self.fb_link.bind("<Button-1>", lambda _e: webbrowser.open(FACEBOOK_URL))
 
-        # 左下角：主題風格切換卡
+        # 左下角：主題風格與介面語言切換卡
         self.theme_card = ctk.CTkFrame(self.sidebar, corner_radius=CORNER_CARD, border_width=1)
         self.theme_card.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
 
         self.theme_lbl = ctk.CTkLabel(
             self.theme_card,
-            text="主題風格",
+            text=tr("主題與語言"),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
         )
-        self.theme_lbl.pack(fill="x", padx=10, pady=(8, 4))
+        self.theme_lbl.pack(fill="x", padx=10, pady=(6, 4))
 
-        self.theme_var = ctk.StringVar(value=self.theme["display_name"])
+        self.theme_var = ctk.StringVar(value=get_theme_display_name(self.current_theme_id))
         self.theme_menu = CleanOptionMenu(
             self.theme_card,
             variable=self.theme_var,
@@ -291,7 +302,21 @@ class QPhoneMirrorApp(ctk.CTk):
             dropdown_font=(FONT_FAMILY, 12),
             command=self._on_theme_changed,
         )
-        self.theme_menu.pack(fill="x", padx=10, pady=(0, 10))
+        self.theme_menu.pack(fill="x", padx=10, pady=(0, 4))
+
+        # 語言名稱固定以各自語言顯示，切換後需重新啟動才會套用
+        self.lang_var = ctk.StringVar(value=LANGUAGE_DISPLAY_NAMES.get(get_language(), LANGUAGE_DISPLAY_NAMES[LANG_ZH]))
+        self.lang_menu = CleanOptionMenu(
+            self.theme_card,
+            variable=self.lang_var,
+            values=list(LANGUAGE_DISPLAY_NAMES.values()),
+            height=30,
+            corner_radius=CORNER_INPUT,
+            font=(FONT_FAMILY, 12, "bold"),
+            dropdown_font=(FONT_FAMILY, 12),
+            command=self._on_language_changed,
+        )
+        self.lang_menu.pack(fill="x", padx=10, pady=(0, 8))
 
         # 左下角：核心狀態與彈出執行紀錄按鈕卡
         self.status_card = ctk.CTkFrame(self.sidebar, corner_radius=CORNER_CARD, border_width=1)
@@ -299,7 +324,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.status_card_title = ctk.CTkLabel(
             self.status_card,
-            text="投影核心狀態",
+            text=tr("投影核心狀態"),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
         )
@@ -307,7 +332,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.android_core_lbl = ctk.CTkLabel(
             self.status_card,
-            text="Android：檢測中...",
+            text=tr("Android：檢測中..."),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
         )
@@ -315,7 +340,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.ios_core_lbl = ctk.CTkLabel(
             self.status_card,
-            text="iPhone：檢測中...",
+            text=tr("iPhone：檢測中..."),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
         )
@@ -323,7 +348,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.recorder_core_lbl = ctk.CTkLabel(
             self.status_card,
-            text="螢幕錄影：檢測中...",
+            text=tr("螢幕錄影：檢測中..."),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
         )
@@ -335,7 +360,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.recheck_btn = ctk.CTkButton(
             core_btn_row,
-            text="重新檢測",
+            text=tr("重新檢測"),
             height=28,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12, "bold"),
@@ -345,7 +370,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.update_core_btn = ctk.CTkButton(
             core_btn_row,
-            text="更新核心",
+            text=tr("更新核心"),
             height=28,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12, "bold"),
@@ -355,7 +380,7 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.open_log_btn = ctk.CTkButton(
             self.status_card,
-            text="檢視執行紀錄",
+            text=tr("檢視執行紀錄"),
             height=28,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12),
@@ -457,16 +482,17 @@ class QPhoneMirrorApp(ctk.CTk):
 
         self.theme_card.configure(fg_color=t["bg_card"], border_color=t["border"])
         self.theme_lbl.configure(text_color=t["text_primary"])
-        self.theme_menu.configure(
-            fg_color=t["bg_input"],
-            button_color=t["accent_secondary"],
-            button_hover_color=t["accent_secondary_hover"],
-            text_color=t["text_primary"],
-            arrow_color=t["text_on_accent"],
-            dropdown_fg_color=t["bg_card"],
-            dropdown_text_color=t["text_primary"],
-            dropdown_hover_color=t["nav_hover"],
-        )
+        for menu in (self.theme_menu, self.lang_menu):
+            menu.configure(
+                fg_color=t["bg_input"],
+                button_color=t["accent_secondary"],
+                button_hover_color=t["accent_secondary_hover"],
+                text_color=t["text_primary"],
+                arrow_color=t["text_on_accent"],
+                dropdown_fg_color=t["bg_card"],
+                dropdown_text_color=t["text_primary"],
+                dropdown_hover_color=t["nav_hover"],
+            )
 
         self.status_card.configure(fg_color=t["bg_card"], border_color=t["border"])
         self.status_card_title.configure(text_color=t["text_primary"])
@@ -501,19 +527,19 @@ class QPhoneMirrorApp(ctk.CTk):
         t = self.theme
 
         if status.android_ready:
-            self.android_core_lbl.configure(text="Android：已就緒", text_color=t["status_ok"])
+            self.android_core_lbl.configure(text=tr("Android：已就緒"), text_color=t["status_ok"])
         else:
-            self.android_core_lbl.configure(text="Android：待下載", text_color=t["status_warn"])
+            self.android_core_lbl.configure(text=tr("Android：待下載"), text_color=t["status_warn"])
 
         if status.ios_ready:
-            self.ios_core_lbl.configure(text="iPhone：已就緒", text_color=t["status_ok"])
+            self.ios_core_lbl.configure(text=tr("iPhone：已就緒"), text_color=t["status_ok"])
         else:
-            self.ios_core_lbl.configure(text="iPhone：待下載", text_color=t["status_warn"])
+            self.ios_core_lbl.configure(text=tr("iPhone：待下載"), text_color=t["status_warn"])
 
         if status.recorder_ready:
-            self.recorder_core_lbl.configure(text="螢幕錄影：已就緒", text_color=t["status_ok"])
+            self.recorder_core_lbl.configure(text=tr("螢幕錄影：已就緒"), text_color=t["status_ok"])
         else:
-            self.recorder_core_lbl.configure(text="螢幕錄影：待下載", text_color=t["status_warn"])
+            self.recorder_core_lbl.configure(text=tr("螢幕錄影：待下載"), text_color=t["status_warn"])
 
     def _recheck_all_cores(self) -> None:
         self.binary_manager.invalidate_cache()
@@ -523,7 +549,7 @@ class QPhoneMirrorApp(ctk.CTk):
         self.tab_ios.refresh_environment()
         self.tab_recorder.refresh_core_banner()
         self.log_manager.append(
-            f"核心檢測完成 | {status.android_message} | {status.ios_message} | {status.recorder_message}"
+            f"{tr('核心檢測完成')} | {status.android_message} | {status.ios_message} | {status.recorder_message}"
         )
 
     def _open_core_update(self) -> None:
@@ -534,13 +560,13 @@ class QPhoneMirrorApp(ctk.CTk):
     def _core_update_block_reason(self, key: str) -> Optional[str]:
         """回傳目前無法更新指定核心的原因（核心檔案正在使用中時無法替換）。"""
         if self._closing:
-            return "程式正在結束中，無法更新核心。"
+            return tr("程式正在結束中，無法更新核心。")
         if key == "android" and self.android_engine.is_mirroring():
-            return "安卓投影正在進行中，請先按下「停止投影」再更新 Android 核心。"
+            return tr("安卓投影正在進行中，請先按下「停止投影」再更新 Android 核心。")
         if key == "ios" and self.ios_engine.is_running():
-            return "AirPlay 接收器正在執行中，請先按下「停止接收」再更新 AirPlay 核心。"
+            return tr("AirPlay 接收器正在執行中，請先按下「停止接收」再更新 AirPlay 核心。")
         if key == "recorder" and self.recorder_engine.is_busy():
-            return "電腦螢幕錄影正在進行或封裝中，請等待完成後再更新 FFmpeg 核心。"
+            return tr("電腦螢幕錄影正在進行或封裝中，請等待完成後再更新 FFmpeg 核心。")
         return None
 
     def _before_core_install(self, key: str) -> None:
@@ -566,8 +592,60 @@ class QPhoneMirrorApp(ctk.CTk):
             pass
         return False
 
+    # ── 介面語言切換（重新啟動後套用） ──
+    def _has_active_jobs(self) -> bool:
+        """是否有投影、AirPlay、錄影或核心下載正在進行（此時不自動重新啟動）。"""
+        try:
+            if self.recorder_engine.is_busy() or self.android_engine.is_mirroring() or self.ios_engine.is_running():
+                return True
+            if self.core_update.is_busy():
+                return True
+            return any(getattr(tab, "_downloading", False) for tab in (self.tab_android, self.tab_ios, self.tab_recorder))
+        except Exception:
+            return True
+
+    def _on_language_changed(self, display_name: str) -> None:
+        code = next((c for c, n in LANGUAGE_DISPLAY_NAMES.items() if n == display_name), LANG_ZH)
+        if code == get_language():
+            return
+        self.settings.set("language", code)
+        # 提示同時以兩種語言呈現，確保切換前後的使用者都看得懂
+        if self._has_active_jobs():
+            messagebox.showinfo(
+                APP_NAME,
+                "目前正在投影、錄影或下載核心，語言設定將於下次啟動時套用。\n\n"
+                "Mirroring, recording or a core download is in progress. "
+                "The new language will apply the next time you start QPhoneMirror.",
+                parent=self,
+            )
+            return
+        restart = messagebox.askyesno(
+            APP_NAME,
+            "語言設定將於重新啟動後套用。要立即重新啟動 QPhoneMirror 嗎？\n\n"
+            "The new language applies after a restart. Restart QPhoneMirror now?",
+            parent=self,
+        )
+        if restart:
+            self._restart_requested = True
+            self._on_close()
+
+    def _relaunch_app(self) -> None:
+        """啟動一個新的 QPhoneMirror（打包版需重設 PyInstaller 環境變數，新程序才會獨立載入）。"""
+        try:
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable]
+            else:
+                cmd = [sys.executable, str(Path(__file__).resolve().parent.parent / "main.py")]
+            env = dict(os.environ)
+            env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+            subprocess.Popen(cmd, cwd=str(get_app_dir()), env=env, close_fds=True)
+        except Exception:
+            pass
+
     def _finalize_destroy(self) -> None:
         self.log_manager.shutdown()
+        if self._restart_requested:
+            self._relaunch_app()
         try:
             self.destroy()
         except Exception:
@@ -581,8 +659,8 @@ class QPhoneMirrorApp(ctk.CTk):
         recording_busy = self.recorder_engine.is_busy()
         if recording_busy:
             confirm = messagebox.askyesno(
-                "正在錄製或封裝電腦螢幕影片",
-                "目前正在錄製或合成電腦螢幕影片，關閉前將自動安全完成 MP4 儲存。\n確定要結束並關閉程式嗎？",
+                tr("正在錄製或封裝電腦螢幕影片"),
+                tr("目前正在錄製或合成電腦螢幕影片，關閉前將自動安全完成 MP4 儲存。\n確定要結束並關閉程式嗎？"),
                 parent=self,
             )
             if not confirm:
@@ -603,13 +681,15 @@ class QPhoneMirrorApp(ctk.CTk):
             self._finalize_destroy()
             return
 
-        self.title(f"{APP_NAME} — 正在安全儲存與結束，請稍候...")
+        self.title(f"{APP_NAME} — {tr('正在安全儲存與結束，請稍候...')}")
         # 收尾期間隱藏主內容區並顯示提示，避免使用者於背景收尾時再觸發新錄影或投影
         try:
             self.body_frame.pack_forget()
             closing_lbl = ctk.CTkLabel(
                 self,
-                text="正在安全封裝錄影與結束背景連線，完成後將自動關閉視窗，請稍候...\n（長時間錄影的影音合成可能需要數分鐘，請勿強制結束程式）",
+                text=tr(
+                    "正在安全封裝錄影與結束背景連線，完成後將自動關閉視窗，請稍候...\n（長時間錄影的影音合成可能需要數分鐘，請勿強制結束程式）"
+                ),
                 font=(FONT_FAMILY, 14, "bold"),
                 text_color=self.theme["text_primary"],
             )

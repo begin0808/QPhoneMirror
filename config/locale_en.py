@@ -1,0 +1,730 @@
+"""英文介面對照表：鍵為程式碼中的繁體中文原文，值為英文介面文字。
+
+撰寫原則：使用軟體常見的英文用語（Scan、Connect、Start Mirroring…），說明文字簡短易懂，不逐字直譯。
+新增或修改 tr() 文字後，請執行 python tools/check_i18n.py 確認對照完整、佔位符一致。
+"""
+
+EN: dict[str, str] = {
+    # ── 主視窗、側邊欄、主題 ──
+    "跨平台手機投影工具": "Phone Mirroring & Screen Recorder",
+    "安卓手機投影": "Android Mirroring",
+    "蘋果 AirPlay": "iPhone AirPlay",
+    "電腦螢幕錄影": "Screen Recorder",
+    "操作說明": "User Guide",
+    "主題與語言": "Theme & Language",
+    "櫻花薄荷・可愛清新": "Sakura Mint",
+    "森林燕麥・北歐清新": "Forest Oat",
+    "星空軟糖・柔和夜色": "Starry Night",
+    "投影核心狀態": "Core Status",
+    "Android：檢測中...": "Android: checking...",
+    "iPhone：檢測中...": "iPhone: checking...",
+    "螢幕錄影：檢測中...": "Recorder: checking...",
+    "Android：已就緒": "Android: Ready",
+    "Android：待下載": "Android: Not installed",
+    "iPhone：已就緒": "iPhone: Ready",
+    "iPhone：待下載": "iPhone: Not installed",
+    "螢幕錄影：已就緒": "Recorder: Ready",
+    "螢幕錄影：待下載": "Recorder: Not installed",
+    "重新檢測": "Recheck",
+    "更新核心": "Update",
+    "檢視執行紀錄": "View Log",
+    "、": ", ",
+    " 等 {count} 個檔案": " ({count} files in total)",
+    "已救回上次程式未正常結束時的錄影：{names}（可按「開啟錄影資料夾」查看，影片最後約 2 秒可能遺失）。": (
+        "Recovered recordings from the last session: {names}. "
+        "Click Open Folder to view them (the last ~2 seconds may be missing)."
+    ),
+    "程式正在結束中，無法更新核心。": "QPhoneMirror is closing. Cores can't be updated now.",
+    "安卓投影正在進行中，請先按下「停止投影」再更新 Android 核心。": (
+        "Android mirroring is running. Click Stop before updating the Android core."
+    ),
+    "AirPlay 接收器正在執行中，請先按下「停止接收」再更新 AirPlay 核心。": (
+        "The AirPlay receiver is running. Click Stop before updating the AirPlay core."
+    ),
+    "電腦螢幕錄影正在進行或封裝中，請等待完成後再更新 FFmpeg 核心。": (
+        "A recording is in progress or being saved. Wait for it to finish before updating FFmpeg."
+    ),
+    "正在錄製或封裝電腦螢幕影片": "Recording in progress",
+    "目前正在錄製或合成電腦螢幕影片，關閉前將自動安全完成 MP4 儲存。\n確定要結束並關閉程式嗎？": (
+        "A screen recording is in progress or being saved. It will be saved before closing.\nClose QPhoneMirror?"
+    ),
+    "正在安全儲存與結束，請稍候...": "Saving and closing...",
+    "正在安全封裝錄影與結束背景連線，完成後將自動關閉視窗，請稍候...\n（長時間錄影的影音合成可能需要數分鐘，請勿強制結束程式）": (
+        "Saving recordings and closing connections. The window will close automatically.\n"
+        "(Merging a long recording can take a few minutes. Please don't force quit.)"
+    ),
+    # ── 執行紀錄視窗 ──
+    "執行紀錄": "Log",
+    "執行紀錄（供檢視連線狀態與錯誤排查）": "Log (connection status and troubleshooting)",
+    "複製全部": "Copy All",
+    "清空": "Clear",
+    "關閉視窗": "Close",
+    "QPhoneMirror 已就緒，請從左側選擇投影功能。": "QPhoneMirror is ready. Choose a feature on the left.",
+    # ── 更新核心對話框 ──
+    "更新或重新安裝核心": "Update or Reinstall Cores",
+    "會從官方發布庫下載最新版，驗證完整後才替換舊版；下載失敗時原本的核心保持不變。": (
+        "Downloads the latest official release and replaces the old version only after it's verified. "
+        "If anything fails, your current core is kept."
+    ),
+    "安卓投影核心（Scrcpy + ADB）": "Android core (scrcpy + ADB)",
+    "安卓手機投影、截圖、傳檔與無線連線": "Android mirroring, screenshots, file transfer and Wi-Fi",
+    "蘋果 AirPlay 核心（UxPlay 攜帶版）": "AirPlay core (UxPlay portable)",
+    "iPhone / iPad 螢幕鏡像輸出": "iPhone / iPad screen mirroring",
+    "電腦螢幕錄影核心（FFmpeg）": "Recording core (FFmpeg)",
+    "電腦螢幕錄影與影音合成": "Screen recording and audio merging",
+    "｜": " | ",
+    "尚未安裝": "Not installed",
+    "已安裝：{path}": "Installed: {path}",
+    "使用系統既有版本：{path}": "Using system copy: {path}",
+    "重新下載更新": "Update",
+    "下載安裝": "Install",
+    "下載安裝中...": "Installing...",
+    "分頁內的一鍵下載正在進行中，請等待完成。": "A download is already running in that tab. Please wait.",
+    "正在準備下載...": "Preparing download...",
+    "下載安裝發生未預期的錯誤。": "Unexpected error during installation.",
+    "下載安裝失敗：{error}": "Installation failed: {error}",
+    "下載安裝發生異常。": "Something went wrong during installation.",
+    "安裝完成！": "Installed.",
+    "一鍵下載並安裝核心": "Download & Install",
+    # ── 安卓分頁 ──
+    "支援各品牌 Android 手機與平板，手機不須額外安裝程式，並可直接用電腦滑鼠與鍵盤操作手機。": (
+        "Mirror and control any Android phone or tablet with your mouse and keyboard. Nothing to install on the phone."
+    ),
+    "首次使用：尚未安裝 Android 投影核心（Scrcpy + ADB）": "Setup: Android core (scrcpy + ADB) not installed",
+    "按下右側按鈕，將自動從 GitHub 官方下載並解壓縮至 bin/scrcpy 資料夾，全程約需 10 秒。": (
+        "Downloads the official release from GitHub to bin/scrcpy. Takes about 10 seconds."
+    ),
+    "步驟 1：選擇或連接安卓手機": "Step 1: Connect a device",
+    "自動感應手機連線": "Auto-detect",
+    "準備就緒！請接上 USB 傳輸線，或使用下方 Wi-Fi 無線連線。": "Ready. Connect your phone via USB, or use Wi-Fi below.",
+    "（尚未偵測到手機）": "(No device found)",
+    "掃描手機": "Scan",
+    "插線轉無線": "USB → Wi-Fi",
+    "Wi-Fi 重連：": "Wi-Fi:",
+    "輸入手機 IP 或 IP:連接埠（如 192.168.1.105）": "Phone IP or IP:port (e.g. 192.168.1.105)",
+    "連線 Wi-Fi": "Connect",
+    "中斷無線": "Disconnect",
+    "免插線配對碼設定": "Pair with Code",
+    "收合配對碼設定": "Hide Pairing",
+    "免插線無線配對（Android 11 以上）：請於手機「開發人員選項 → 無線偵錯 → 使用配對碼配對裝置」取得資訊": (
+        "Wireless pairing (Android 11+): on the phone, go to Developer options → Wireless debugging → "
+        "Pair device with pairing code."
+    ),
+    "配對 IP 與連接埠（如 192.168.1.105:38123）": "Pairing IP:port (e.g. 192.168.1.105:38123)",
+    "6 位數配對碼": "6-digit code",
+    "執行配對": "Pair",
+    "配對中...": "Pairing...",
+    "步驟 2：畫質與實用設定": "Step 2: Video & options",
+    "畫面解析度": "Resolution",
+    "1080p 流暢（推薦）": "1080p (recommended)",
+    "原始超清畫質": "Original",
+    "720p 輕量": "720p (light)",
+    "更新率 (FPS)": "Frame rate (FPS)",
+    "畫質清晰度": "Bitrate",
+    "8M 標準清晰": "8 Mbps (standard)",
+    "16M 極致畫質": "16 Mbps (high)",
+    "4M 輕量流暢": "4 Mbps (light)",
+    "投影時關閉手機螢幕（省電推薦）": "Turn off phone screen (saves battery)",
+    "同步手機聲音到電腦喇叭": "Play phone audio on PC",
+    "投影時保持手機不休眠": "Keep phone awake",
+    "投影視窗永遠保持在最上層": "Keep window on top",
+    "投影時同步錄製 MP4 影片（儲存至 captures 資料夾）": "Record to MP4 while mirroring (saved to captures)",
+    "開始投影（支援電腦滑鼠與鍵盤操作）": "Start Mirroring",
+    "停止投影": "Stop",
+    "停止中...": "Stopping...",
+    "手機快捷工具箱與虛擬遙控（有線與 Wi-Fi 無線連線皆通用）": "Tools & Remote (USB and Wi-Fi)",
+    "手機畫面截圖": "Screenshot",
+    "截圖中...": "Capturing...",
+    "傳送檔案 / 安裝 APK": "Send File / Install APK",
+    "傳輸中...": "Sending...",
+    "開啟截圖錄影資料夾": "Open Captures Folder",
+    "返回": "Back",
+    "主畫面": "Home",
+    "多工切換": "Recents",
+    "音量 -": "Vol -",
+    "音量 +": "Vol +",
+    "螢幕開關": "Power",
+    "免開啟 USB 偵錯：Windows 無線投影通道（Miracast / Smart View）": (
+        "No USB debugging: Windows Wireless Display (Miracast / Smart View)"
+    ),
+    "若不想開啟手機開發者選項，按下右側開啟 Windows 無線投影後，直接從手機下拉選單點選無線投影或 Smart View 即可。": (
+        "Don't want to turn on developer options? Open Wireless Display, then cast from your phone's "
+        "quick settings (Smart View / Cast). View only, no remote control."
+    ),
+    "開啟無線投影接收": "Open Wireless Display",
+    "正在進行免插線無線配對（{target}）...": "Pairing with {target}...",
+    "無線配對發生未知錯誤。": "Unknown pairing error.",
+    "掃描中...": "Scanning...",
+    "正在搜尋已連接的安卓手機，請稍候...": "Looking for connected Android devices...",
+    "掃描失敗：{error}": "Scan failed: {error}",
+    "尚未偵測到手機，請確認 USB 線已插穩且已開啟「USB 偵錯」（可點選左側「操作說明」檢視步驟）。": (
+        "No device found. Check the USB cable and make sure USB debugging is on (see the User Guide)."
+    ),
+    "已偵測到 {name}（共 {count} 台裝置），按下下方「開始投影」即可同步畫面。": (
+        "Found {name}, {count} device(s) in total. Click Start Mirroring below."
+    ),
+    "已偵測到手機，請在手機畫面上勾選「一律允許」並點選「允許 USB 偵錯」，再重新掃描。": (
+        'Device found. On the phone, check "Always allow", tap "Allow USB debugging", then scan again.'
+    ),
+    "偵測到裝置但連線狀態異常，請重新插拔傳輸線。": "Device found but not responding. Reconnect the USB cable.",
+    "尚未連接安卓手機，請先接上 USB 線或連線 Wi-Fi 後再執行「{action}」。": (
+        'No device connected. Connect via USB or Wi-Fi before using "{action}".'
+    ),
+    "手機目前尚未就緒（{state}），請確認手機已點選「允許 USB 偵錯」。": (
+        'Device not ready ({state}). Make sure you tapped "Allow USB debugging" on the phone.'
+    ),
+    "請先接上 USB 線並按下「掃描手機」，即可一鍵切換為無線連線。": "Connect via USB and click Scan first, then switch to Wi-Fi.",
+    "正在將 {name} 切換為 Wi-Fi 無線連線，請稍候...": "Switching {name} to Wi-Fi...",
+    "切換無線模式發生異常。": "Something went wrong switching to Wi-Fi.",
+    "正在無線連線至 {target} ...": "Connecting to {target}...",
+    "無線連線發生異常。": "Something went wrong connecting over Wi-Fi.",
+    "中斷無線連線完成。": "Wi-Fi disconnected.",
+    "中斷無線連線失敗：{error}": "Disconnect failed: {error}",
+    "正在擷取手機畫面，請稍候...": "Taking a screenshot...",
+    "截圖失敗。": "Screenshot failed.",
+    "選擇要傳送至手機的檔案或 APK 安裝檔（可多選）": "Choose files or APKs to send to the phone",
+    "所有檔案": "All files",
+    "Android 安裝檔": "Android packages",
+    "正在傳送 {count} 個檔案至手機，請稍候...": "Sending {count} file(s) to the phone...",
+    "傳檔失敗。": "File transfer failed.",
+    "傳檔失敗：{error}": "File transfer failed: {error}",
+    "虛擬遙控：{key}": "Remote key: {key}",
+    "傳送按鍵失敗：{error}": "Failed to send key: {error}",
+    "正在自動掃描並準備啟動投影...": "Scanning for devices before mirroring...",
+    "投影視窗已關閉，隨時可再次按下「開始投影」。": "Mirroring window closed. Click Start Mirroring to start again.",
+    "正在安全關閉投影視窗並完成存檔，請稍候...": "Closing the mirroring window and saving...",
+    "已安全停止所有安卓投影視窗。": "All Android mirroring windows stopped.",
+    # ── 安卓引擎 ──
+    "已就緒": "Ready",
+    "請在手機點選允許": "Allow on phone",
+    "Android 手機 ({serial})": "Android device ({serial})",
+    "ADB 指令逾時，請確認手機連線是否正常。": "ADB command timed out. Check the phone connection.",
+    "無法啟動 ADB 掃描服務。": "Couldn't start the ADB server.",
+    "找不到 adb.exe，請先安裝 Android 核心元件。": "adb.exe not found. Install the Android core first.",
+    "此手機已在無線連線模式 ({serial})。": "Already connected over Wi-Fi ({serial}).",
+    "讀取不到手機的 Wi-Fi IP，請確認手機與電腦連接同一個 Wi-Fi 網路。": (
+        "Couldn't read the phone's Wi-Fi IP. Make sure the phone and PC are on the same Wi-Fi network."
+    ),
+    "切換無線模式失敗：{error}": "Failed to switch to Wi-Fi: {error}",
+    "無線切換成功 ({target})！現在可以拔除 USB 線並進行無線投影。": (
+        "Switched to Wi-Fi ({target}). You can unplug the USB cable now."
+    ),
+    "請輸入完整的配對 IP 與連接埠（例如 192.168.1.105:38123）。": "Enter the pairing IP and port (e.g. 192.168.1.105:38123).",
+    "配對 IP 或連接埠格式不正確，請確認格式為「IPv4:連接埠」（例如 192.168.1.105:38123）。": (
+        "Invalid pairing address. Use IPv4:port (e.g. 192.168.1.105:38123)."
+    ),
+    "配對碼須為 6 位數字，請確認手機「使用配對碼配對裝置」畫面上的數字。": (
+        'The pairing code must be the 6 digits shown under "Pair device with pairing code".'
+    ),
+    "無線配對成功（{target}）！\n請接著在上方「Wi-Fi 無線重連」欄位輸入手機「無線偵錯」主畫面的 IP:連接埠，再按下「連線 Wi-Fi」即可開始投影。": (
+        "Paired with {target}.\nNow enter the IP:port shown on the phone's Wireless debugging screen "
+        "in the Wi-Fi field above, then click Connect."
+    ),
+    "無線配對失敗：{error}": "Pairing failed: {error}",
+    "請確認手機與電腦在同一個 Wi-Fi，且配對碼尚未過期。": (
+        "Make sure both devices are on the same Wi-Fi and the code hasn't expired."
+    ),
+    "請先輸入手機的 Wi-Fi IP 位址。": "Enter the phone's Wi-Fi IP address first.",
+    "已成功無線連上手機 {target}。": "Connected to {target} over Wi-Fi.",
+    "無法連線至 {target}（手機尚未開啟無線連線埠）。\n提示：可先插線按下「插線轉無線」，或使用下方「免插線配對碼設定」完成無線配對。": (
+        "Couldn't connect to {target} (wireless debugging port not open).\n"
+        "Tip: plug in USB and click USB → Wi-Fi, or use Pair with Code below."
+    ),
+    "連線 {target} 逾時，請確認手機和電腦連接在同一個 Wi-Fi。": (
+        "Connection to {target} timed out. Make sure the phone and PC are on the same Wi-Fi."
+    ),
+    "無線連線失敗：{error}": "Wi-Fi connection failed: {error}",
+    "已中斷無線連線：{detail}": "Disconnected: {detail}",
+    "中斷失敗：{error}": "Disconnect failed: {error}",
+    "截圖失敗：{error}": "Screenshot failed: {error}",
+    "無法取得手機畫面資料。": "No image data received from the phone.",
+    "截圖資料格式異常，請確認手機已解鎖且連線穩定。": "Invalid screenshot data. Make sure the phone is unlocked and connected.",
+    "螢幕截圖已儲存至 {name}": "Screenshot saved: {name}",
+    "截圖逾時，請確認手機連線狀態。": "Screenshot timed out. Check the phone connection.",
+    "截圖時發生錯誤：{error}": "Screenshot error: {error}",
+    "未選擇任何檔案。": "No files selected.",
+    "{name}（檔案不存在）": "{name} (file not found)",
+    "{name}（安裝失敗：{error}）": "{name} (install failed: {error})",
+    "{name}（寫入目的檔失敗：{error}）": "{name} (couldn't write file: {error})",
+    "{name}（傳送失敗：{error}）": "{name} (transfer failed: {error})",
+    "已成功處理 {count} 個檔案（一般檔案位於手機「下載 / Download」資料夾，APK 已自動安裝）。": (
+        "Done: {count} file(s). Files go to the phone's Download folder; APKs are installed automatically."
+    ),
+    "完成 {count} 個檔案，另有 {failed} 個失敗：{details}": "{count} file(s) done, {failed} failed: {details}",
+    "；": "; ",
+    "已傳送手機按鍵：{key}": "Sent key: {key}",
+    "傳送按鍵「{key}」失敗：{error}": 'Failed to send "{key}": {error}',
+    "尚未找到 scrcpy.exe，請先按下上方「一鍵下載並安裝核心」。": "scrcpy.exe not found. Click Download & Install above first.",
+    "手機尚未授權！請檢視手機畫面，勾選「一律允許」並點選「允許 USB 偵錯」。": (
+        'Not authorized. On the phone, check "Always allow" and tap "Allow USB debugging".'
+    ),
+    "手機目前狀態異常 ({state})，請重新插拔傳輸線或重新掃描裝置。": "Device is {state}. Reconnect the cable or scan again.",
+    "{name} 目前正在投影中。": "{name} is already mirroring.",
+    "無法存取錄影儲存資料夾：{error}": "Can't access the save folder: {error}",
+    "啟動 Scrcpy 失敗：{error}": "Failed to start scrcpy: {error}",
+    "{name} 投影與同步錄影已啟動！（錄影檔：{file}）": "Mirroring {name} and recording to {file}.",
+    "{name} 投影已啟動！（可直接使用電腦滑鼠與鍵盤操作手機）": (
+        "Mirroring {name}. Use your mouse and keyboard to control the phone."
+    ),
+    # ── 核心下載安裝 ──
+    "Android 核心 (Scrcpy + ADB) 已就緒": "Android core (scrcpy + ADB) ready",
+    "尚未安裝 Android 核心（缺少 {files}），點選即可自動下載": "Android core not installed (missing {files})",
+    "iPhone AirPlay 核心 (UxPlay) 已就緒": "AirPlay core (UxPlay) ready",
+    "尚未安裝 iPhone AirPlay 核心，點選即可一鍵下載": "AirPlay core not installed",
+    "電腦螢幕錄影核心 (FFmpeg) 已就緒": "Recording core (FFmpeg) ready",
+    "尚未安裝 FFmpeg 錄影核心，點選即可自動下載": "Recording core (FFmpeg) not installed",
+    "GitHub 暫時限制查詢次數，將於 {time} 後恢復（正在自動切換備援載點）。": (
+        "GitHub API rate limit reached until {time}. Switching to a mirror."
+    ),
+    "GitHub 暫時限制查詢次數（正在自動切換備援載點）。": "GitHub API rate limit reached. Switching to a mirror.",
+    "下載中 {done} / {total} MB...": "Downloading {done} / {total} MB...",
+    "檔案完整性驗證失敗（SHA-256 不符），請重新下載。": "Checksum mismatch (SHA-256). Please download again.",
+    "正在向 GitHub 查詢最新版 Scrcpy 核心...": "Checking GitHub for the latest scrcpy...",
+    "找不到適用於 Windows 64 位元的 Scrcpy 壓縮檔，請稍後再試。": "No Windows 64-bit scrcpy package found. Try again later.",
+    "正在下載 {name}...": "Downloading {name}...",
+    "正在解壓縮 Scrcpy 與 ADB 核心檔案...": "Extracting scrcpy and ADB...",
+    "Scrcpy {version} 安裝完成！": "scrcpy {version} installed.",
+    "Android 核心 Scrcpy {version}（含 ADB）已自動安裝完成。": "Android core installed: scrcpy {version} with ADB.",
+    "解壓縮完成，但未在資料夾中找到 scrcpy.exe / adb.exe。": "Extracted, but scrcpy.exe / adb.exe was not found.",
+    "部分核心檔案正在執行中，請先停止所有安卓投影視窗後再重新安裝。": (
+        "Some core files are in use. Stop all Android mirroring windows and try again."
+    ),
+    "網路連線失敗，無法自動下載 Scrcpy：{error}": "Network error, couldn't download scrcpy: {error}",
+    "自動安裝 Scrcpy 時發生錯誤：{error}": "scrcpy install failed: {error}",
+    "正在查詢最新版 FFmpeg 錄影核心...": "Checking for the latest FFmpeg...",
+    "正在提取 ffmpeg.exe 至 bin/ffmpeg/ ...": "Extracting ffmpeg.exe to bin/ffmpeg/...",
+    "FFmpeg 錄影核心安裝完成！": "FFmpeg installed.",
+    "電腦螢幕錄影核心 (FFmpeg) 已安裝完成，可立即開始高畫質錄影。": (
+        "Recording core (FFmpeg) installed. You can start recording now."
+    ),
+    "壓縮檔內找不到 ffmpeg.exe，請稍後再試。": "ffmpeg.exe not found in the package. Try again later.",
+    "ffmpeg.exe 目前正在執行中，請先停止錄影後再重新安裝。": "ffmpeg.exe is in use. Stop recording and try again.",
+    "網路連線失敗，無法自動下載 FFmpeg：{error}": "Network error, couldn't download FFmpeg: {error}",
+    "自動安裝 FFmpeg 時發生錯誤：{error}": "FFmpeg install failed: {error}",
+    "正在向 GitHub 查詢最新版 Windows AirPlay 核心...": "Checking GitHub for the latest AirPlay core...",
+    "正在解壓縮 AirPlay 核心檔案至 bin/uxplay/ ...": "Extracting the AirPlay core to bin/uxplay/...",
+    "AirPlay 核心 ({version}) 安裝完成！": "AirPlay core {version} installed.",
+    "蘋果 AirPlay 核心 ({version}) 已自動安裝完成（內建 mDNS，免額外安裝 Bonjour）。": (
+        "AirPlay core {version} installed (built-in mDNS, no Bonjour needed)."
+    ),
+    "解壓縮完成但未在資料夾中找到 UxPlay 執行檔，請檢視 bin/uxplay/。": (
+        "Extracted, but no UxPlay executable was found. Check bin/uxplay/."
+    ),
+    "AirPlay 核心正在執行中，請先停止 AirPlay 接收器後再重新安裝。": (
+        "The AirPlay core is in use. Stop the AirPlay receiver and try again."
+    ),
+    "網路連線失敗，無法自動下載 AirPlay 核心：{error}": "Network error, couldn't download the AirPlay core: {error}",
+    "自動安裝 AirPlay 核心時發生錯誤：{error}": "AirPlay core install failed: {error}",
+    "已成功匯入 AirPlay 核心，現在可以開始投影 iPhone / iPad。": "AirPlay core imported. You can mirror your iPhone or iPad now.",
+    "壓縮檔內找不到 UxPlay 執行檔，請確認選擇的檔案是否正確。": (
+        "No UxPlay executable in this zip. Check that you picked the right file."
+    ),
+    "AirPlay 核心檔案正在執行中，請先關閉 AirPlay 接收器後再重新匯入。": (
+        "AirPlay core files are in use. Stop the AirPlay receiver and import again."
+    ),
+    "匯入壓縮檔失敗：{error}": "Import failed: {error}",
+    "壓縮檔內缺少 {files}，已保留原本的核心。": "The package is missing {files}. Your current core was kept.",
+    "壓縮檔內找不到 UxPlay 執行檔，已保留原本的核心。": "No UxPlay executable in the package. Your current core was kept.",
+    # ── AirPlay 分頁與引擎 ──
+    "蘋果 iPhone / iPad AirPlay 投影": "iPhone / iPad AirPlay",
+    "iPhone 與 iPad 不須額外安裝程式！啟動下方 AirPlay 接收服務後，由手機控制中心點選「螢幕鏡像輸出」即可同步畫面與聲音。": (
+        "Nothing to install on your iPhone or iPad. Start the AirPlay receiver, then tap Screen Mirroring "
+        "in Control Center to share screen and audio."
+    ),
+    "首次使用：尚未安裝蘋果 AirPlay 投影核心（UxPlay）": "Setup: AirPlay core (UxPlay) not installed",
+    "按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay（內建 mDNS 廣播服務，免額外安裝 Bonjour）。": (
+        "Downloads the portable Windows core to bin/uxplay. Includes mDNS, so Bonjour isn't required."
+    ),
+    "手動匯入 .zip": "Import .zip",
+    "連線環境檢查（請確認 iPhone / iPad 與電腦連接同一個 Wi-Fi）": "Network check (iPhone/iPad and PC must be on the same Wi-Fi)",
+    "電腦目前區域網路 IP：偵測中...": "PC local IP: detecting...",
+    "電腦目前區域網路 IP：{ip}": "PC local IP: {ip}",
+    "廣播服務狀態：檢查中...": "Discovery: checking...",
+    "廣播服務：已安裝攜帶版 AirPlay 核心（內建 mDNS，免額外安裝 Bonjour）": (
+        "Discovery: built-in mDNS (portable core, Bonjour not required)"
+    ),
+    "Bonjour 狀態：{status}": "Bonjour: {status}",
+    "Bonjour 說明": "About Bonjour",
+    "AirPlay 接收器控制台": "AirPlay Receiver",
+    "AirPlay 接收器目前未啟動，按下下方按鈕即可開始接收 iPhone / iPad 畫面。": (
+        "The AirPlay receiver is off. Click Start below to receive your iPhone or iPad screen."
+    ),
+    "在 iPhone 上顯示的電腦名稱：": "Name shown on iPhone:",
+    "QPhoneMirror-電腦": "QPhoneMirror-PC",
+    "解析度：": "Resolution:",
+    "更新率：": "Frame rate:",
+    "同步聲音至電腦": "Play audio on PC",
+    "提示：目前使用一鍵下載攜帶版核心，裝置名稱與畫質設定請於啟動後的 UxPlay 視窗內調整。": (
+        "Note: the portable core ignores these settings. Change the name and quality in the UxPlay window after it starts."
+    ),
+    "開啟 AirPlay 接收服務": "Start AirPlay Receiver",
+    "停止接收": "Stop",
+    "iPhone / iPad 快速連線步驟": "Connect your iPhone / iPad",
+    "1. 確認 iPhone / iPad 和這台電腦連接在同一個 Wi-Fi。\n2. 按下上方「開啟 AirPlay 接收服務」（若首次使用，請先按最上方「一鍵下載並安裝核心」）。\n3. 從 iPhone 螢幕右上角往下滑開啟「控制中心」→ 點選「螢幕鏡像輸出」→ 選擇這台電腦即可開始同步畫面與聲音。": (
+        "1. Connect your iPhone/iPad and this PC to the same Wi-Fi.\n"
+        "2. Click Start AirPlay Receiver above (first time: click Download & Install at the top).\n"
+        "3. On your iPhone, swipe down from the top-right corner to open Control Center → tap Screen Mirroring "
+        "→ choose this PC."
+    ),
+    "請選擇已下載的 UxPlay Windows 壓縮檔 (.zip)": "Choose the downloaded UxPlay for Windows zip",
+    "ZIP 壓縮檔": "ZIP files",
+    "匯入中...": "Importing...",
+    "正在解壓縮並匯入 AirPlay 核心，請稍候...": "Extracting and importing the AirPlay core...",
+    "匯入發生異常。": "Something went wrong during import.",
+    "正在停止 AirPlay 接收器，請稍候...": "Stopping the AirPlay receiver...",
+    "AirPlay 接收器已停止。": "AirPlay receiver stopped.",
+    "非 Windows 環境，略過 Bonjour 檢查": "Not Windows, Bonjour check skipped",
+    "Apple Bonjour 廣播服務正常運作中": "Apple Bonjour service is running",
+    "已安裝 Bonjour，但目前狀態為「{status}」（建議至 Windows 服務啟動）": (
+        "Bonjour is installed but {status}. Start it in Windows Services."
+    ),
+    "尚未偵測到 Apple Bonjour 服務（若 iPhone 搜尋不到電腦，建議安裝 Bonjour 或 iTunes）": (
+        "Apple Bonjour not found. If your iPhone can't find this PC, install Bonjour or iTunes."
+    ),
+    "無法確認 Bonjour 服務狀態（若已安裝 iTunes 通常已內建）": "Couldn't check Bonjour (it comes with iTunes).",
+    "AirPlay 接收器「{name}」已在廣播並等待 iPhone 連線。": 'AirPlay receiver "{name}" is already running and waiting for your iPhone.',
+    "尚未安裝蘋果 AirPlay 核心，請先按下上方「一鍵下載並安裝核心」。": (
+        "AirPlay core not installed. Click Download & Install above first."
+    ),
+    "偵測到 {name} 已在系統中執行（請檢查右下角系統匣或工作列）。": "{name} is already running (check the system tray or taskbar).",
+    "啟動 AirPlay 接收器失敗：{error}": "Failed to start the AirPlay receiver: {error}",
+    "AirPlay 接收器已啟動（內建 mDNS，免安裝 Bonjour）！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」連線。": (
+        "AirPlay receiver started (built-in mDNS). On your iPhone or iPad, open Control Center and tap Screen Mirroring."
+    ),
+    "AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。": (
+        "AirPlay receiver started. Open Control Center, tap Screen Mirroring and choose this PC."
+    ),
+    "啟動 UxPlay 失敗：{error}": "Failed to start UxPlay: {error}",
+    "廣播待機中：請在 iPhone 控制中心點選「螢幕鏡像輸出」→ 選擇「{name}」": (
+        'Waiting: on your iPhone, open Control Center → Screen Mirroring → "{name}"'
+    ),
+    "AirPlay 接收器已啟動！請在 iPhone 上選擇「{name}」即可開始投影。": 'AirPlay receiver started. Choose "{name}" on your iPhone.',
+    "AirPlay 接收器目前未啟動": "AirPlay receiver is off",
+    "iPhone / iPad 投影連線中": "iPhone / iPad connected",
+    "廣播待機中：請在 iPhone 選擇「{name}」": 'Waiting: choose "{name}" on your iPhone',
+    "AirPlay 服務已停止，請檢視執行紀錄": "AirPlay stopped unexpectedly. See the log.",
+    # ── Windows 無線投影 ──
+    "此快速通道僅支援 Windows 系統。": "This option is only available on Windows.",
+    "已開啟 Windows「投影到此電腦」設定頁。\n點選裡面的「啟動『無線顯示器』應用程式」，再用手機下拉選單的 Smart View 搜尋這台電腦即可免設定投影。": (
+        'Opened Windows "Projecting to this PC" settings.\n'
+        'Click "Launch the Wireless Display app", then cast from your phone\'s quick settings (Smart View / Cast) to this PC.'
+    ),
+    "已嘗試啟動 Windows 無線顯示器接收視窗。": "Tried to open the Windows Wireless Display app.",
+    "無法自動開啟 Windows 無線投影設定：{error}": "Couldn't open Windows wireless display settings: {error}",
+    # ── 螢幕錄影分頁與引擎 ──
+    "高畫質錄製整個電腦螢幕、指定程式視窗或自訂區域，支援系統聲音內錄與耳機麥克風收音。": (
+        "Record the full screen, a window or a custom area in high quality, with system audio and microphone."
+    ),
+    "首次使用：尚未安裝電腦螢幕錄影核心（FFmpeg）": "Setup: recording core (FFmpeg) not installed",
+    "按下右側按鈕，將自動從官方開源發布庫下載並僅提取 ffmpeg.exe 至 bin/ffmpeg 資料夾。": (
+        "Downloads the official build and extracts only ffmpeg.exe to bin/ffmpeg."
+    ),
+    "步驟 1：選擇錄影範圍與聲音收錄": "Step 1: What to record",
+    "準備就緒！選擇全螢幕、指定程式視窗或滑鼠框選區域，按下「開始電腦螢幕錄影」即可錄製。": (
+        "Ready. Choose full screen, a window or an area, then click Start Recording."
+    ),
+    "錄影範圍：": "Capture:",
+    "全螢幕錄製": "Full screen",
+    "指定程式視窗錄製": "Window",
+    "自訂框選區域錄製": "Custom area",
+    "滑鼠框選錄影區域": "Select Area",
+    "框選：{w}x{h} (X={x}, Y={y})": "Area: {w}x{h} (X={x}, Y={y})",
+    "（將自動鎖定所選程式的視窗位置與大小）": "(Follows the selected window's position and size)",
+    "（錄製整個電腦主螢幕畫面）": "(Records the entire main display)",
+    "目標程式：": "Window:",
+    "（請點選重新掃描程式）": "(Click Rescan)",
+    "（未偵測到開啟中的程式視窗）": "(No open windows found)",
+    "重新掃描程式": "Rescan",
+    "錄製電腦系統聲音（可錄線上會議對方講話與電腦播放音效，預設關閉）": (
+        "Record system audio (meeting participants, app sounds; off by default)"
+    ),
+    "錄製麥克風旁白": "Record microphone",
+    "（尚未偵測麥克風）": "(Not scanned yet)",
+    "（未偵測到麥克風）": "(No microphone found)",
+    "重新掃描麥克風": "Rescan Mics",
+    "步驟 2：畫質設定與存檔資料夾": "Step 2: Quality & save location",
+    "錄影更新率 (FPS)": "Frame rate (FPS)",
+    "30 FPS（教學推薦）": "30 FPS (tutorials)",
+    "60 FPS（極致流暢）": "60 FPS (smooth)",
+    "影片畫質清晰度": "Quality",
+    "極致高畫質（檔案較大）": "Maximum (larger files)",
+    "標準高清畫質（推薦）": "Standard (recommended)",
+    "輕量小檔畫質（適合分享）": "Compact (for sharing)",
+    "錄影時顯示滑鼠游標（教學推薦）": "Show mouse cursor",
+    "開始錄影時自動縮小本視窗": "Minimize this window when recording starts",
+    "儲存資料夾：{path}": "Save to: {path}",
+    "變更儲存資料夾": "Change Folder",
+    "恢復預設": "Reset",
+    "開始電腦螢幕錄影": "Start Recording",
+    "停止並儲存 MP4": "Stop & Save",
+    "開啟錄影資料夾": "Open Folder",
+    "電腦螢幕錄影實用小提示": "Tips",
+    "1. 選擇「指定程式視窗錄製」可直接單選開啟中的視窗（自動鎖定視窗位置與大小，一般硬體加速程式也能正常錄製；Netflix 等受版權保護的影片仍會呈現黑畫面）。\n2. 開啟「錄製電腦系統聲音」可同時錄下電腦喇叭輸出的聲音，並可搭配耳機麥克風進行雙軌混音。\n3. 變更儲存資料夾後，手機畫面截圖、手機同步錄影與電腦螢幕錄影都會自動存進你指定的資料夾。": (
+        "1. Window mode records one open window and follows its position and size. Hardware-accelerated apps "
+        "work too, but DRM-protected video such as Netflix will be black.\n"
+        "2. Turn on system audio to record what plays through your speakers. You can mix it with a microphone.\n"
+        "3. The save folder applies to phone screenshots, phone recordings and screen recordings."
+    ),
+    "請按住滑鼠左鍵拖曳框選錄影範圍（支援多螢幕），放開即完成選定（按 Esc 取消）": (
+        "Drag to select the recording area (multi-monitor supported). Release to confirm, Esc to cancel."
+    ),
+    "錄影進行中無法調整區域，請先停止錄影。": "Can't change the area while recording. Stop recording first.",
+    "已鎖定錄影區域：{w} x {h}（起點 X={x}, Y={y}）": "Area set: {w} x {h} at X={x}, Y={y}",
+    "未偵測到麥克風裝置，請確認耳機麥克風已正確連接至電腦。": "No microphone found. Check that your headset or mic is connected.",
+    "選擇截圖與錄影儲存資料夾": "Choose a folder for screenshots and recordings",
+    "所選資料夾沒有寫入權限或無法建立檔案：{path}": "Can't write to this folder: {path}",
+    "已變更儲存資料夾為：{path}": "Save folder changed to: {path}",
+    "已恢復預設儲存資料夾：{path}": "Save folder reset to: {path}",
+    "請先按下「重新掃描程式」並選擇要錄製的程式視窗。": "Click Rescan and choose the window to record.",
+    "所選程式視窗已關閉或無法定位，請按「重新掃描程式」更新清單。": (
+        "The selected window was closed or can't be found. Click Rescan to refresh the list."
+    ),
+    "電腦螢幕錄影正在進行或合成封裝中，請稍候。": "A recording is in progress or being saved. Please wait.",
+    "請先按下最上方「一鍵下載並安裝核心」安裝 FFmpeg 後，再開始錄影。": "Install FFmpeg first: click Download & Install at the top.",
+    "已開啟麥克風旁白，但尚未偵測到可用麥克風；請按下「重新掃描麥克風」。": (
+        "Microphone recording is on, but no microphone was found. Click Rescan Mics."
+    ),
+    "錄影已結束並保留影片：{name}": "Recording ended. Video kept: {name}",
+    "錄影已結束（狀態碼 {code}），可檢視執行紀錄。": "Recording ended (exit code {code}). See the log for details.",
+    "錄影進行中...": "Recording...",
+    "儲存合成中...": "Saving...",
+    "正在安全封裝並合成 MP4 影片檔，請稍候...": "Saving the MP4...",
+    "停止錄影時發生未預期錯誤，請檢視執行紀錄。": "Unexpected error while stopping. See the log.",
+    "停止錄影發生錯誤：{error}": "Error while stopping: {error}",
+    "（注意：目標程式視窗已關閉）": " (target window closed)",
+    "（注意：目標程式視窗已最小化）": " (target window minimized)",
+    "正在錄製電腦螢幕（{time}）{extra} — 按下下方「停止並儲存 MP4」完成存檔": (
+        "Recording {time}{extra}. Click Stop & Save below when done."
+    ),
+    "前一段錄影正在進行或合成封裝中，請稍候完成後再開始新錄影。": "The previous recording is still being saved. Please wait.",
+    "尚未安裝 FFmpeg 錄影核心，請先按下上方「一鍵下載並安裝核心」。": "FFmpeg not installed. Click Download & Install above first.",
+    "錄影區域超出螢幕範圍或尺寸小於 64x64，請重新框選或將目標視窗移回螢幕內。": (
+        "The area is off-screen or smaller than 64x64. Select it again or move the window back on screen."
+    ),
+    "無法建立錄影暫存資料夾：{error}": "Couldn't create the temporary recording folder: {error}",
+    "全螢幕 {size}": "Full screen {size}",
+    "指定程式視窗": "Selected window",
+    "指定視窗（{name}）": "Window ({name})",
+    "自訂區域 {size}": "Area {size}",
+    "系統聲音內錄": "System audio",
+    "麥克風：{name}": "Mic: {name}",
+    " ＋ ": " + ",
+    "純畫面無聲": "No audio",
+    "啟動電腦螢幕錄影失敗：{error}": "Failed to start recording: {error}",
+    "正在錄製電腦螢幕（{mode} / {audio}）": "Recording ({mode} / {audio})",
+    "目前沒有進行中的電腦螢幕錄影。": "No recording in progress.",
+    "錄影已完成並儲存：{name}": "Saved: {name}",
+    "錄影已完成收尾。": "Recording finished.",
+    "錄影已完成並儲存至：{path}": "Recording saved to: {path}",
+    "音訊合成失敗（{error}），已保留完整純畫面影片：{name}": (
+        "Audio merge failed ({error}). The full video was saved without audio: {name}"
+    ),
+    "音訊合成失敗且搬移暫存檔異常（{error}），原始影片保留於：{path}": (
+        "Audio merge failed and the video couldn't be moved ({error}). Original video kept at: {path}"
+    ),
+    "無法將錄影檔搬移至目的地（{error}），原始影片已保留於：{path}": (
+        "Couldn't move the recording ({error}). Original video kept at: {path}"
+    ),
+    "偵測到錄影畫面幾乎全黑。若錄製的是 Netflix 等受版權保護的串流影片，這是正常現象（詳見「操作說明」的常見問題）；若不是，請確認錄影範圍與目標視窗是否正確。": (
+        "The recording is almost entirely black. This is normal for DRM-protected streams such as Netflix "
+        "(see the FAQ in the User Guide). Otherwise, check the capture area and target window."
+    ),
+    "。": ". ",
+    "已停止錄影（未產生有效檔案，請檢視執行紀錄）。": "Recording stopped, but no valid file was created. See the log.",
+    "找不到 FFmpeg 執行檔": "FFmpeg executable not found",
+    "音訊合成逾時": "audio merge timed out",
+    "_中斷保留": "_interrupted",
+    "_無音訊": "_no_audio",
+    "_中斷復原": "_recovered",
+    # ── 操作說明分頁 ──
+    "完整功能使用教學與常見問題排解（以下說明文字皆可直接用滑鼠反白選取或按右鍵複製）。": (
+        "How to use every feature, plus troubleshooting. You can select and copy any text below."
+    ),
+    "複製選取文字": "Copy",
+    "全選此段說明": "Select All",
+    # ── 執行紀錄訊息 ──
+    "正在讀取手機 ({serial}) 的 Wi-Fi IP 位址...": "Reading the Wi-Fi IP of {serial}...",
+    "正在開啟手機無線連線埠 (Port {port})...": "Opening wireless ADB on port {port}...",
+    "正在使用配對碼與 {target} 進行免插線無線配對...": "Pairing with {target} using a pairing code...",
+    "已完成免插線無線配對：{target}": "Paired with {target}.",
+    "正在擷取手機 ({serial}) 畫面截圖...": "Taking a screenshot on {serial}...",
+    "螢幕截圖已儲存至：{path}": "Screenshot saved: {path}",
+    "正在安裝應用程式至手機：{name} ({size} MB) ...": "Installing {name} ({size} MB)...",
+    "已安裝完成：{name}": "Installed: {name}",
+    "正在傳送檔案至手機 Download 資料夾：{name} ({size} MB) ...": "Sending {name} ({size} MB) to the phone's Download folder...",
+    "已傳送至手機下載資料夾：{name}": "Sent to Download: {name}",
+    "已開啟投影同步錄影，結束投影時影片將儲存至：{path}": "Recording is on. The video will be saved when mirroring ends: {path}",
+    "正在啟動 {name} 投影視窗（{resolution} / {fps}FPS）...": "Starting mirroring for {name} ({resolution} / {fps} FPS)...",
+    "{name} 投影已結束，錄影檔已完整儲存：{file}。": "{name}: mirroring ended. Recording saved: {file}",
+    "{name} 的投影視窗已正常關閉。": "{name}: mirror window closed.",
+    "{name} 投影異常結束（狀態碼 {code}），錄影檔 {file} 可能不完整。": "{name}: mirroring stopped unexpectedly (exit code {code}). {file} may be incomplete.",
+    "{name} 投影已結束（狀態碼 {code}），如非手動關閉請檢查連線。": "{name}: mirroring ended (exit code {code}). If you didn't close it, check the connection.",
+    "手機尚未點選「允許 USB 偵錯」，請確認手機畫面上的授權視窗。": "USB debugging hasn't been allowed yet. Check the prompt on the phone.",
+    "手機連線中斷 (offline)，請重新插拔傳輸線。": "Phone is offline. Unplug the cable and plug it back in.",
+    "找不到 Android 手機，請檢查傳輸線與 USB 偵錯開關。": "No Android phone found. Check the cable and USB debugging.",
+    "提示：此裝置不支援原生音訊轉發（需 Android 11 以上），已自動改為純畫面投影。": "Note: audio forwarding needs Android 11 or later. Mirroring video only.",
+    "錄影已完成存檔：{line}": "Recording saved: {line}",
+    "畫面串流已建立：{line}": "Video stream ready: {line}",
+    "已停止 {serial} 的投影。": "Stopped mirroring {serial}.",
+    "正在查詢 Genymobile/scrcpy 最新正式版...": "Checking the latest Genymobile/scrcpy release...",
+    "GitHub API 查詢受限或逾時（{error}），改用直連備援網址...": "GitHub API unavailable ({error}). Using the direct download link...",
+    "開始下載 {name} ({version})...": "Downloading {name} ({version})...",
+    "開始下載 {name} ...": "Downloading {name}...",
+    "正在解壓縮檔案至 {folder} ...": "Extracting files to {folder}...",
+    "{message}（系統訊息：{error}）": "{message} (System: {error})",
+    "正在查詢 BtbN/FFmpeg-Builds 最新 Windows 64 位元穩定版...": "Checking the latest BtbN/FFmpeg-Builds release (Windows 64-bit)...",
+    "改用 gyan.dev 官方備援載點下載 FFmpeg...": "Downloading FFmpeg from the gyan.dev mirror instead...",
+    "正在從壓縮檔僅提取 ffmpeg.exe...": "Extracting ffmpeg.exe...",
+    "正在查詢 leapbtw/uxplay-windows 最新攜帶版...": "Checking the latest leapbtw/uxplay-windows portable release...",
+    "正在啟動 AirPlay 攜帶版接收器 ({name})...": "Starting the portable AirPlay receiver ({name})...",
+    "正在開啟 AirPlay 接收服務：「{name}」({resolution} / {fps}FPS)...": "Starting AirPlay receiver \"{name}\" ({resolution} / {fps} FPS)...",
+    "AirPlay 接收器已關閉。": "AirPlay receiver closed.",
+    "已接收到 iPhone / iPad 的 AirPlay 畫面串流。": "Receiving AirPlay video from iPhone / iPad.",
+    "iPhone 已中斷鏡像，繼續待機等待下次連線。": "iPhone stopped mirroring. Waiting for the next connection.",
+    "AirPlay 接收器已安全關閉。": "AirPlay receiver stopped.",
+    "AirPlay 服務意外結束（狀態碼 {code}），請檢查是否已安裝 Bonjour 與 GStreamer。": "AirPlay receiver exited unexpectedly (exit code {code}). Check that Bonjour and GStreamer are installed.",
+    "已停止 iPhone AirPlay 接收器。": "AirPlay receiver stopped.",
+    "已開啟 Windows「投影到此電腦」設定頁。": "Opened Windows \"Projecting to this PC\" settings.",
+    "請點選設定頁中的「啟動『無線顯示器』應用程式」，再從手機下拉選單點選 Smart View 進行無線投影。": "Click \"Launch the Wireless Display app\", then choose Smart View on the phone.",
+    "系統聲音": "System audio",
+    "麥克風": "Microphone",
+    "找不到預設系統喇叭裝置": "no default speaker found",
+    "找不到可用麥克風裝置": "no microphone found",
+    "提示：找不到指定的麥克風「{name}」，已自動改用系統預設麥克風「{default}」。": "Note: microphone \"{name}\" not found. Using the default microphone \"{default}\".",
+    "注意：{label}在錄影中途發生中斷（{error}），已自動以靜音補齊並持續錄製完整畫面。": "Note: {label} was interrupted ({error}). The gap is filled with silence and video recording continues.",
+    "注意：{label}初始化失敗（{error}），本次錄影將保留畫面。": "Note: {label} failed to start ({error}). Video will still be recorded.",
+    "系統預設喇叭": "Default speaker",
+    "開始電腦螢幕錄影（{mode} / {fps}FPS / {audio}），目標：{file}": "Recording started ({mode} / {fps} FPS / {audio}). Output: {file}",
+    "已搶救意外中斷前的錄影畫面：{file}": "Saved the video recorded before the interruption: {file}",
+    "搶救暫存影片失敗：{error}": "Couldn't save the temporary video: {error}",
+    "（{reason}）": " ({reason})",
+    "電腦螢幕錄影意外中止（狀態碼 {code}）{reason}，請檢視執行紀錄確認原因。": "Recording stopped unexpectedly (exit code {code}){reason}. See the log for details.",
+    "正在結束錄影並封裝 MP4 影片檔，請稍候...": "Stopping and finalizing the MP4 file...",
+    "音訊收錄提示：{error}": "Audio note: {error}",
+    "音訊緩衝提醒：錄影期間發生 {count} 次微小音訊中斷。": "Audio buffer: {count} brief audio gap(s) during recording.",
+    "正在高速合成畫面與 {count} 條音訊軌至 MP4...": "Merging video with {count} audio track(s) into MP4...",
+    "FFmpeg 回傳狀態碼 {code}": "FFmpeg exit code {code}",
+    "音訊混流失敗：{error}": "Audio merge failed: {error}",
+    "音訊混流逾時（超過 {seconds} 秒）。": "Audio merge timed out (over {seconds} s).",
+    "音訊混流發生錯誤：{error}": "Audio merge error: {error}",
+    "實測第一格時間": "measured first frame",
+    "估計值": "estimated",
+    "音畫同步校正（{source}）：{notes}": "A/V sync ({source}): {notes}",
+    "已救回上次未正常結束的錄影：{file}": "Recovered an unfinished recording: {file}",
+    "暫存錄影目前無法救回（{error}），將於下次啟動再試：{path}": "Couldn't recover a temporary recording yet ({error}). Will retry next launch: {path}",
+    "檢查殘留錄影暫存檔時發生錯誤：{error}": "Error while checking leftover recordings: {error}",
+    "核心檢測完成": "Core check complete",
+    "更新核心前的準備步驟發生錯誤：{error}": "Error while preparing the update: {error}",
+    "已開啟自動感應手機連線。": "Auto-detect on.",
+    "已關閉自動感應手機連線。": "Auto-detect off.",
+    "掃描手機失敗：{error}": "Scan failed: {error}",
+    "掃描完成：目前未偵測到已連線的 Android 手機。": "Scan complete: no Android phones connected.",
+    "偵測到 {count} 台安卓手機：{names}": "Found {count} Android phone(s): {names}",
+    "尚未選擇任何 USB 手機，無法切換無線模式。": "No USB phone selected; can't switch to Wi-Fi.",
+    "已開啟截圖與錄影資料夾：{path}": "Opened captures folder: {path}",
+    "無法開啟資料夾：{error}": "Couldn't open the folder: {error}",
+    "停止 AirPlay 接收器時發生錯誤：{error}": "Error while stopping the AirPlay receiver: {error}",
+    "已選定電腦螢幕錄影區域：{region}": "Recording area selected: {region}",
+    "已偵測到 {count} 組麥克風：{names}": "Found {count} microphone(s): {names}",
+    "已變更截圖與錄影儲存資料夾：{path}": "Save folder changed: {path}",
+    "自訂儲存資料夾不存在或沒有寫入權限（{path}），已自動回退至預設目錄：{default}": "The custom save folder is missing or not writable ({path}). Using the default folder: {default}",
+}
+
+
+# 「操作說明」分頁的英文版內容：依英文使用者習慣改寫，章節順序與中文版 GUIDE_CARDS 一一對應。
+GUIDE_CARDS_EN: list[tuple[str, str]] = [
+    (
+        "1. Getting Started: Install the Cores",
+        "QPhoneMirror uses three open-source cores. Click Download & Install once for each; after that, "
+        "everything works offline.\n"
+        "  • Android (Scrcpy + ADB): mirroring, mouse and keyboard control, screenshots and file transfer.\n"
+        "  • AirPlay (UxPlay portable): includes its own mDNS service, so Bonjour is not needed.\n"
+        "  • Recorder (FFmpeg): screen recording and audio mixing.\n"
+        "  • To get newer versions later, click Update in the lower-left corner. If a download fails, "
+        "the current core is kept.\n"
+        "  • Portable: once the cores are installed, you can zip the whole folder and use it on another PC.",
+    ),
+    (
+        "2. Android: Turn On USB Debugging and Connect by USB",
+        "One-time setup. Nothing needs to be installed on the phone.\n"
+        "  (1) On the phone, open Settings → About phone → Software information "
+        "(on some phones, Build number is directly under About phone).\n"
+        "  (2) Tap Build number 7 times and enter your PIN to unlock Developer options.\n"
+        "  (3) Open Settings → Developer options and turn on USB debugging.\n"
+        "  (4) Connect the phone by USB. When asked \"Allow USB debugging?\", check "
+        "\"Always allow from this computer\" and tap Allow.\n"
+        "  (5) With Auto-detect on, the phone appears automatically. Click Start Mirroring.",
+    ),
+    (
+        "3. Android: Connect over Wi-Fi",
+        "The phone and the PC must be on the same Wi-Fi network.\n"
+        "Option A: USB → Wi-Fi (easiest)\n"
+        "  (1) Connect the phone by USB and wait until it is detected.\n"
+        "  (2) Click USB → Wi-Fi. When it succeeds, the [Wi-Fi] device is selected. Unplug the cable and start mirroring.\n"
+        "Option B: Pairing code (Android 11 or later, no cable needed)\n"
+        "  (1) On the phone, open Developer options → Wireless debugging, turn it on, "
+        "and tap Pair device with pairing code.\n"
+        "  (2) In QPhoneMirror, click Pair with Code, enter the pairing IP:port and the 6-digit code, then click Pair.\n"
+        "  (3) Enter the IP:port shown on the Wireless debugging screen in the Wi-Fi field and click Connect.",
+    ),
+    (
+        "4. Android Toolbox",
+        "Available once the phone is connected by USB or Wi-Fi:\n"
+        "  • Screenshot: saves a full-resolution PNG to your captures folder.\n"
+        "  • Record while mirroring: turn on Record to MP4 while mirroring before you start. "
+        "The video is saved when you close the mirror window.\n"
+        "  • Send File / Install APK: send photos, PDFs or videos to the phone's Download folder. "
+        "APK files are installed automatically.\n"
+        "  • Remote buttons: Back, Home, Recents, Vol -, Vol + and Power.",
+    ),
+    (
+        "5. Mirroring Without USB Debugging (Miracast / Smart View)",
+        "If you only want to watch the phone screen and don't want to touch Developer options:\n"
+        "  (1) Click Open Wireless Display at the bottom of the Android Mirroring tab.\n"
+        "  (2) Open the Windows Wireless Display app.\n"
+        "  (3) On the phone, open Quick Settings, tap Smart View, Screen Cast or Wireless display, and choose this PC.\n"
+        "  This mode is view-only: mouse control, screenshots and file transfer are not available.",
+    ),
+    (
+        "6. iPhone / iPad: AirPlay Screen Mirroring",
+        "No settings to change and nothing to install on the iPhone or iPad.\n"
+        "  (1) Connect the iPhone or iPad and the PC to the same Wi-Fi network.\n"
+        "  (2) On the iPhone AirPlay tab, click Download & Install the first time.\n"
+        "  (3) Click Start AirPlay Receiver.\n"
+        "  (4) On the iPhone, open Control Center → Screen Mirroring and choose this PC. "
+        "Video and sound start right away.",
+    ),
+    (
+        "7. Screen Recorder",
+        "Record anything on your PC from the Screen Recorder tab, with or without a phone.\n"
+        "  • Capture area: Full screen, Window (follows the selected window and works with most "
+        "hardware-accelerated apps) or Select Area.\n"
+        "  • Audio: record system audio (off by default), your microphone, or both. Both tracks are mixed automatically.\n"
+        "  • Quality: three quality levels at 30 or 60 FPS. Change Folder sets where screenshots and recordings are saved.\n"
+        "  • Always finish with Stop & Save so the MP4 file is written correctly.",
+    ),
+    (
+        "8. Shortcuts and FAQ",
+        "Android mirror window shortcuts\n"
+        "  • Alt + F: full screen    • Alt + O: turn the phone screen off (Alt + Shift + O turns it back on)\n"
+        "  • Alt + H or middle-click: Home    • Alt + B or right-click: Back    • Alt + Up / Down: volume\n"
+        "FAQ\n"
+        "  • Phone not found: use a data cable (not a charge-only cable), turn on USB debugging and tap Allow on the phone.\n"
+        "  • Wi-Fi connection fails: make sure the phone and PC are on the same network and Windows Firewall "
+        "isn't blocking QPhoneMirror.\n"
+        "  • Netflix recordings are black with sound only: Netflix, Disney+ and similar services use DRM, which blocks "
+        "all screen recorders. This is expected. Web pages, slides, tutorials and mirrored phones record normally.\n"
+        "  • Need details on an error, such as a missing microphone: click View Log in the lower-left corner.",
+    ),
+    (
+        "9. Security: USB Debugging and Banking Apps",
+        "Some banking and trading apps show a warning while USB debugging is on. This is a routine security notice; "
+        "it doesn't mean your phone is infected.\n"
+        "  • Strangers can't use it remotely: every new computer must be approved on the unlocked phone.\n"
+        "  • Good habit: turn USB debugging off when you're not mirroring and back on when you need it. "
+        "It takes seconds, and computers you approved are remembered.\n"
+        "  • Choose \"Always allow\" only on your own PC. Avoid unknown public USB charging ports, turn off "
+        "Wireless debugging on public Wi-Fi, and use Revoke USB debugging authorizations to clear old approvals.\n"
+        "  • Rather not turn on debugging at all? Use Open Wireless Display (Miracast / Smart View), see section 5.",
+    ),
+]

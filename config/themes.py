@@ -2,7 +2,10 @@
 
 from typing import Dict, Any
 
-FONT_FAMILY = "Microsoft JhengHei UI"
+from config.i18n import is_english, tr
+
+# 英文介面改用 Segoe UI（Windows 標準英文字型）；遇到中文裝置名稱或路徑時 Windows 會自動以中文字型補字
+FONT_FAMILY = "Segoe UI" if is_english() else "Microsoft JhengHei UI"
 CORNER_CARD = 18
 CORNER_BTN = 16
 CORNER_INPUT = 12
@@ -143,14 +146,19 @@ def get_theme(theme_id: str) -> Dict[str, Any]:
     return THEMES.get(theme_id, THEMES["pastel_cute"])
 
 
+def get_theme_display_name(theme_id: str) -> str:
+    """回傳主題於目前介面語言的顯示名稱。"""
+    return tr(get_theme(theme_id)["display_name"])
+
+
 def get_theme_display_names() -> list[str]:
-    """回傳所有主題的顯示名稱清單。"""
-    return [t["display_name"] for t in THEMES.values()]
+    """回傳所有主題於目前介面語言的顯示名稱清單。"""
+    return [tr(t["display_name"]) for t in THEMES.values()]
 
 
 def get_theme_id_by_display_name(display_name: str) -> str:
-    """依顯示名稱反查主題 ID。"""
+    """依顯示名稱（任一語言）反查主題 ID。"""
     for tid, data in THEMES.items():
-        if data["display_name"] == display_name:
+        if display_name in (data["display_name"], tr(data["display_name"])):
             return tid
     return "pastel_cute"

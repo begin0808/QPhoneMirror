@@ -8,7 +8,9 @@ from typing import Any, Dict, List, Tuple
 
 import customtkinter as ctk
 
+from config.i18n import is_english, tr
 from config.themes import CORNER_CARD, FONT_FAMILY
+from ui.components.auto_wrap import enable_auto_wrap
 
 GUIDE_CARDS: List[Tuple[str, str]] = [
     (
@@ -92,6 +94,16 @@ GUIDE_CARDS: List[Tuple[str, str]] = [
 ]
 
 
+def _guide_cards() -> List[Tuple[str, str]]:
+    """依介面語言回傳說明內容；英文版章節數不符時退回中文版，避免缺章。"""
+    if is_english():
+        from config.locale_en import GUIDE_CARDS_EN
+
+        if len(GUIDE_CARDS_EN) == len(GUIDE_CARDS):
+            return GUIDE_CARDS_EN
+    return GUIDE_CARDS
+
+
 class GuideTab(ctk.CTkScrollableFrame):
     """完整操作說明分頁（內文支援滑鼠反白選取、Ctrl+C 複製與右鍵選單複製）。"""
 
@@ -105,7 +117,7 @@ class GuideTab(ctk.CTkScrollableFrame):
     def _build_ui(self) -> None:
         self.title_lbl = ctk.CTkLabel(
             self,
-            text="操作說明",
+            text=tr("操作說明"),
             font=(FONT_FAMILY, 19, "bold"),
             anchor="w",
         )
@@ -113,15 +125,16 @@ class GuideTab(ctk.CTkScrollableFrame):
 
         self.subtitle_lbl = ctk.CTkLabel(
             self,
-            text="完整功能使用教學與常見問題排解（以下說明文字皆可直接用滑鼠反白選取或按右鍵複製）。",
+            text=tr("完整功能使用教學與常見問題排解（以下說明文字皆可直接用滑鼠反白選取或按右鍵複製）。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=730,
             justify="left",
         )
+        enable_auto_wrap(self.subtitle_lbl)
         self.subtitle_lbl.pack(fill="x", padx=12, pady=(0, 8))
 
-        for header, body in GUIDE_CARDS:
+        for header, body in _guide_cards():
             card = ctk.CTkFrame(self, corner_radius=CORNER_CARD, border_width=2)
             card.pack(fill="x", padx=12, pady=(0, 8))
 
@@ -133,6 +146,7 @@ class GuideTab(ctk.CTkScrollableFrame):
                 wraplength=700,
                 justify="left",
             )
+            enable_auto_wrap(h_lbl)
             h_lbl.pack(fill="x", padx=14, pady=(8, 3))
 
             body_box = ctk.CTkTextbox(
@@ -180,8 +194,8 @@ class GuideTab(ctk.CTkScrollableFrame):
 
         def _show_context_menu(event: tk.Event) -> None:
             menu = tk.Menu(inner, tearoff=0)
-            menu.add_command(label="複製選取文字", command=lambda: self._copy_selection(inner))
-            menu.add_command(label="全選此段說明", command=lambda: inner.tag_add("sel", "1.0", "end-1c"))
+            menu.add_command(label=tr("複製選取文字"), command=lambda: self._copy_selection(inner))
+            menu.add_command(label=tr("全選此段說明"), command=lambda: inner.tag_add("sel", "1.0", "end-1c"))
             try:
                 menu.tk_popup(event.x_root, event.y_root)
             finally:

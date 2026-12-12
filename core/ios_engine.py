@@ -13,6 +13,7 @@ from typing import Callable, Optional, Set
 
 import psutil
 
+from config.i18n import tr
 from core.binary_manager import BinaryManager
 
 LogCallback = Optional[Callable[[str], None]]
@@ -94,22 +95,22 @@ def get_local_ip() -> str:
 def check_bonjour_service() -> tuple[bool, str]:
     """檢測 Windows 是否已安裝並啟動 Apple Bonjour Service（AirPlay 廣播搜尋必備）。"""
     if sys.platform != "win32":
-        return True, "非 Windows 環境，略過 Bonjour 檢查"
+        return True, tr("非 Windows 環境，略過 Bonjour 檢查")
 
     try:
         svc = psutil.win_service_get("Bonjour Service")
         info = svc.as_dict()
         status = info.get("status", "")
         if status == "running":
-            return True, "Apple Bonjour 廣播服務正常運作中"
-        return False, f"已安裝 Bonjour，但目前狀態為「{status}」（建議至 Windows 服務啟動）"
+            return True, tr("Apple Bonjour 廣播服務正常運作中")
+        return False, tr("已安裝 Bonjour，但目前狀態為「{status}」（建議至 Windows 服務啟動）", status=status)
     except psutil.NoSuchProcess:
         return (
             False,
-            "尚未偵測到 Apple Bonjour 服務（若 iPhone 搜尋不到電腦，建議安裝 Bonjour 或 iTunes）",
+            tr("尚未偵測到 Apple Bonjour 服務（若 iPhone 搜尋不到電腦，建議安裝 Bonjour 或 iTunes）"),
         )
     except Exception:
-        return False, "無法確認 Bonjour 服務狀態（若已安裝 iTunes 通常已內建）"
+        return False, tr("無法確認 Bonjour 服務狀態（若已安裝 iTunes 通常已內建）")
 
 
 def open_bonjour_guide() -> None:
@@ -153,11 +154,11 @@ class IOSEngine:
     ) -> tuple[bool, str]:
         """啟動 UxPlay AirPlay 接收服務。"""
         if self.is_running():
-            return True, f"AirPlay 接收器「{display_name}」已在廣播並等待 iPhone 連線。"
+            return True, tr("AirPlay 接收器「{name}」已在廣播並等待 iPhone 連線。", name=display_name)
 
         uxplay = self.binary_manager.get_uxplay_path()
         if not uxplay:
-            msg = "尚未安裝蘋果 AirPlay 核心，請先按下上方「一鍵下載並安裝核心」。"
+            msg = tr("尚未安裝蘋果 AirPlay 核心，請先按下上方「一鍵下載並安裝核心」。")
             self._log(log_cb, msg)
             return False, msg
 
@@ -178,12 +179,12 @@ class IOSEngine:
         # 攜帶版 GUI 核心（如 uxplay-windows.exe，內建 mDNS 免裝 Bonjour）
         if mode == "gui":
             if self._is_exe_already_running(uxplay.name):
-                msg = f"偵測到 {uxplay.name} 已在系統中執行（請檢查右下角系統匣或工作列）。"
+                msg = tr("偵測到 {name} 已在系統中執行（請檢查右下角系統匣或工作列）。", name=uxplay.name)
                 self._log(log_cb, msg)
                 self._emit_status(on_status, "waiting", msg)
                 return True, msg
 
-            self._log(log_cb, f"正在啟動 AirPlay 攜帶版接收器 ({uxplay.name})...")
+            self._log(log_cb, tr("正在啟動 AirPlay 攜帶版接收器 ({name})...", name=uxplay.name))
             try:
                 proc = subprocess.Popen(
                     [str(uxplay)],
@@ -191,7 +192,7 @@ class IOSEngine:
                     env=env,
                 )
             except Exception as exc:
-                msg = f"啟動 AirPlay 接收器失敗：{exc}"
+                msg = tr("啟動 AirPlay 接收器失敗：{error}", error=exc)
                 self._log(log_cb, msg)
                 return False, msg
 
@@ -202,7 +203,7 @@ class IOSEngine:
             self._emit_status(
                 on_status,
                 "waiting",
-                "AirPlay 接收器已啟動（內建 mDNS，免安裝 Bonjour）！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」連線。",
+                tr("AirPlay 接收器已啟動（內建 mDNS，免安裝 Bonjour）！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」連線。"),
             )
             watcher = threading.Thread(
                 target=self._watch_gui_process,
@@ -210,7 +211,7 @@ class IOSEngine:
                 daemon=True,
             )
             watcher.start()
-            return True, "AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。"
+            return True, tr("AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。")
 
         # 命令列版核心（uxplay.exe）
         cmd = [
@@ -225,7 +226,7 @@ class IOSEngine:
         if not audio:
             cmd.extend(["-as", "0"])
 
-        self._log(log_cb, f"正在開啟 AirPlay 接收服務：「{safe_name}」({resolution} / {fps}FPS)...")
+        self._log(log_cb, tr("正在開啟 AirPlay 接收服務：「{name}」({resolution} / {fps}FPS)...", name=safe_name, resolution=resolution, fps=fps))
 
         try:
             proc = subprocess.Popen(
@@ -240,7 +241,7 @@ class IOSEngine:
                 creationflags=CREATE_NO_WINDOW,
             )
         except Exception as exc:
-            msg = f"啟動 UxPlay 失敗：{exc}"
+            msg = tr("啟動 UxPlay 失敗：{error}", error=exc)
             self._log(log_cb, msg)
             return False, msg
 
@@ -251,7 +252,7 @@ class IOSEngine:
         self._emit_status(
             on_status,
             "waiting",
-            f"廣播待機中：請在 iPhone 控制中心點選「螢幕鏡像輸出」→ 選擇「{safe_name}」",
+            tr("廣播待機中：請在 iPhone 控制中心點選「螢幕鏡像輸出」→ 選擇「{name}」", name=safe_name),
         )
 
         watcher = threading.Thread(
@@ -260,7 +261,7 @@ class IOSEngine:
             daemon=True,
         )
         watcher.start()
-        return True, f"AirPlay 接收器已啟動！請在 iPhone 上選擇「{safe_name}」即可開始投影。"
+        return True, tr("AirPlay 接收器已啟動！請在 iPhone 上選擇「{name}」即可開始投影。", name=safe_name)
 
     def _watch_gui_process(
         self,
@@ -275,8 +276,8 @@ class IOSEngine:
                 self._proc = None
             self._stopped_pids.discard(proc.pid)
         if is_current:
-            self._log(log_cb, "AirPlay 接收器已關閉。")
-            self._emit_status(on_status, "stopped", "AirPlay 接收器目前未啟動")
+            self._log(log_cb, tr("AirPlay 接收器已關閉。"))
+            self._emit_status(on_status, "stopped", tr("AirPlay 接收器目前未啟動"))
 
     def _watch_process(
         self,
@@ -292,11 +293,11 @@ class IOSEngine:
                     continue
                 low = line.lower()
                 if "begin streaming" in low or "raop_rtp_mirror" in low or "connection from" in low:
-                    self._log(log_cb, "已接收到 iPhone / iPad 的 AirPlay 畫面串流。")
-                    self._emit_status(on_status, "connected", "iPhone / iPad 投影連線中")
+                    self._log(log_cb, tr("已接收到 iPhone / iPad 的 AirPlay 畫面串流。"))
+                    self._emit_status(on_status, "connected", tr("iPhone / iPad 投影連線中"))
                 elif "connection closed" in low or "teardown" in low:
-                    self._log(log_cb, "iPhone 已中斷鏡像，繼續待機等待下次連線。")
-                    self._emit_status(on_status, "waiting", f"廣播待機中：請在 iPhone 選擇「{display_name}」")
+                    self._log(log_cb, tr("iPhone 已中斷鏡像，繼續待機等待下次連線。"))
+                    self._emit_status(on_status, "waiting", tr("廣播待機中：請在 iPhone 選擇「{name}」", name=display_name))
                 elif "bonjour" in low or "dnssd" in low or "error" in low:
                     self._log(log_cb, f"[UxPlay] {line}")
 
@@ -309,12 +310,12 @@ class IOSEngine:
             self._stopped_pids.discard(proc.pid)
 
         if was_stopped:
-            self._log(log_cb, "AirPlay 接收器已安全關閉。")
+            self._log(log_cb, tr("AirPlay 接收器已安全關閉。"))
             if is_current:
-                self._emit_status(on_status, "stopped", "AirPlay 接收器目前未啟動")
+                self._emit_status(on_status, "stopped", tr("AirPlay 接收器目前未啟動"))
         elif is_current:
-            self._log(log_cb, f"AirPlay 服務意外結束（狀態碼 {code}），請檢查是否已安裝 Bonjour 與 GStreamer。")
-            self._emit_status(on_status, "error", "AirPlay 服務已停止，請檢視執行紀錄")
+            self._log(log_cb, tr("AirPlay 服務意外結束（狀態碼 {code}），請檢查是否已安裝 Bonjour 與 GStreamer。", code=code))
+            self._emit_status(on_status, "error", tr("AirPlay 服務已停止，請檢視執行紀錄"))
 
     def stop_airplay(self, log_cb: LogCallback = None) -> None:
         """安全終止 UxPlay 及其子程序，不殘留背景程序。"""
@@ -345,7 +346,7 @@ class IOSEngine:
                 proc.kill()
             except Exception:
                 pass
-        self._log(log_cb, "已停止 iPhone AirPlay 接收器。")
+        self._log(log_cb, tr("已停止 iPhone AirPlay 接收器。"))
 
     @staticmethod
     def _log(cb: LogCallback, message: str) -> None:

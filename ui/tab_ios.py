@@ -9,11 +9,16 @@ from typing import Any, Callable, Dict
 
 import customtkinter as ctk
 
+from config.i18n import tr
 from config.settings import SettingsManager
 from config.themes import CORNER_BADGE, CORNER_BTN, CORNER_CARD, CORNER_INPUT, FONT_FAMILY
 from core.binary_manager import BinaryManager
 from core.ios_engine import IOSEngine, check_bonjour_service, get_local_ip, open_bonjour_guide
+from ui.components.auto_wrap import enable_auto_wrap
 from ui.components.clean_option_menu import CleanOptionMenu
+
+
+DEFAULT_AIRPLAY_NAME = "QPhoneMirror-電腦"
 
 
 class IOSTab(ctk.CTkScrollableFrame):
@@ -47,7 +52,7 @@ class IOSTab(ctk.CTkScrollableFrame):
     def _build_ui(self) -> None:
         self.title_lbl = ctk.CTkLabel(
             self,
-            text="蘋果 iPhone / iPad AirPlay 投影",
+            text=tr("蘋果 iPhone / iPad AirPlay 投影"),
             font=(FONT_FAMILY, 19, "bold"),
             anchor="w",
         )
@@ -55,12 +60,13 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.subtitle_lbl = ctk.CTkLabel(
             self,
-            text="iPhone 與 iPad 不須額外安裝程式！啟動下方 AirPlay 接收服務後，由手機控制中心點選「螢幕鏡像輸出」即可同步畫面與聲音。",
+            text=tr("iPhone 與 iPad 不須額外安裝程式！啟動下方 AirPlay 接收服務後，由手機控制中心點選「螢幕鏡像輸出」即可同步畫面與聲音。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=730,
             justify="left",
         )
+        enable_auto_wrap(self.subtitle_lbl)
         self.subtitle_lbl.pack(fill="x", padx=12, pady=(0, 8))
 
         # ── 卡片 0：首次使用 AirPlay 核心一鍵下載卡（與安卓、螢幕錄影風格完全統一） ──
@@ -74,7 +80,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.core_title = ctk.CTkLabel(
             core_text_col,
-            text="首次使用：尚未安裝蘋果 AirPlay 投影核心（UxPlay）",
+            text=tr("首次使用：尚未安裝蘋果 AirPlay 投影核心（UxPlay）"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -82,7 +88,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.core_desc = ctk.CTkLabel(
             core_text_col,
-            text="按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay（內建 mDNS 廣播服務，免額外安裝 Bonjour）。",
+            text=tr("按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay（內建 mDNS 廣播服務，免額外安裝 Bonjour）。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=430,
@@ -95,7 +101,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.download_btn = ctk.CTkButton(
             core_btn_col,
-            text="一鍵下載並安裝核心",
+            text=tr("一鍵下載並安裝核心"),
             width=152,
             height=34,
             corner_radius=CORNER_BTN,
@@ -106,7 +112,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.import_zip_btn = ctk.CTkButton(
             core_btn_col,
-            text="手動匯入 .zip",
+            text=tr("手動匯入 .zip"),
             width=102,
             height=34,
             corner_radius=CORNER_BTN,
@@ -130,7 +136,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.env_header = ctk.CTkLabel(
             self.env_card,
-            text="連線環境檢查（請確認 iPhone / iPad 與電腦連接同一個 Wi-Fi）",
+            text=tr("連線環境檢查（請確認 iPhone / iPad 與電腦連接同一個 Wi-Fi）"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -144,7 +150,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.ip_lbl = ctk.CTkLabel(
             info_col,
-            text="電腦目前區域網路 IP：偵測中...",
+            text=tr("電腦目前區域網路 IP：偵測中..."),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
         )
@@ -152,7 +158,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.bonjour_lbl = ctk.CTkLabel(
             info_col,
-            text="廣播服務狀態：檢查中...",
+            text=tr("廣播服務狀態：檢查中..."),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=540,
@@ -165,7 +171,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.refresh_env_btn = ctk.CTkButton(
             env_btn_col,
-            text="重新檢測",
+            text=tr("重新檢測"),
             width=98,
             height=28,
             corner_radius=CORNER_BTN,
@@ -176,7 +182,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.bonjour_help_btn = ctk.CTkButton(
             env_btn_col,
-            text="Bonjour 說明",
+            text=tr("Bonjour 說明"),
             width=98,
             height=28,
             corner_radius=CORNER_BTN,
@@ -191,7 +197,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.ctrl_header = ctk.CTkLabel(
             self.ctrl_card,
-            text="AirPlay 接收器控制台",
+            text=tr("AirPlay 接收器控制台"),
             font=(FONT_FAMILY, 14, "bold"),
             anchor="w",
         )
@@ -202,18 +208,19 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.airplay_status_lbl = ctk.CTkLabel(
             self.status_bubble,
-            text="AirPlay 接收器目前未啟動，按下下方按鈕即可開始接收 iPhone / iPad 畫面。",
+            text=tr("AirPlay 接收器目前未啟動，按下下方按鈕即可開始接收 iPhone / iPad 畫面。"),
             font=(FONT_FAMILY, 12, "bold"),
             anchor="w",
             wraplength=700,
             justify="left",
         )
+        enable_auto_wrap(self.airplay_status_lbl)
         self.airplay_status_lbl.pack(fill="x", padx=10, pady=6)
 
         name_row = ctk.CTkFrame(self.ctrl_card, fg_color="transparent")
         name_row.pack(fill="x", padx=14, pady=(0, 6))
 
-        self.name_lbl = ctk.CTkLabel(name_row, text="在 iPhone 上顯示的電腦名稱：", font=(FONT_FAMILY, 12))
+        self.name_lbl = ctk.CTkLabel(name_row, text=tr("在 iPhone 上顯示的電腦名稱："), font=(FONT_FAMILY, 12))
         self.name_lbl.pack(side="left", padx=(0, 6))
 
         self.name_entry = ctk.CTkEntry(
@@ -222,13 +229,15 @@ class IOSTab(ctk.CTkScrollableFrame):
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12),
         )
-        self.name_entry.insert(0, self.settings.get("ios_airplay_name", "QPhoneMirror-電腦"))
+        saved_name = self.settings.get("ios_airplay_name", DEFAULT_AIRPLAY_NAME) or DEFAULT_AIRPLAY_NAME
+        # 未自訂名稱時依介面語言顯示預設名稱（英文介面為 QPhoneMirror-PC）
+        self.name_entry.insert(0, tr(DEFAULT_AIRPLAY_NAME) if saved_name == DEFAULT_AIRPLAY_NAME else saved_name)
         self.name_entry.pack(side="left", fill="x", expand=True)
 
         opt_row = ctk.CTkFrame(self.ctrl_card, fg_color="transparent")
         opt_row.pack(fill="x", padx=14, pady=(0, 8))
 
-        self.ios_res_lbl = ctk.CTkLabel(opt_row, text="解析度：", font=(FONT_FAMILY, 12))
+        self.ios_res_lbl = ctk.CTkLabel(opt_row, text=tr("解析度："), font=(FONT_FAMILY, 12))
         self.ios_res_lbl.pack(side="left", padx=(0, 6))
         self.ios_res_var = ctk.StringVar(value=self.settings.get("ios_resolution", "1920x1080"))
         self.ios_res_menu = CleanOptionMenu(
@@ -243,7 +252,7 @@ class IOSTab(ctk.CTkScrollableFrame):
         )
         self.ios_res_menu.pack(side="left", padx=(0, 12))
 
-        self.ios_fps_lbl = ctk.CTkLabel(opt_row, text="更新率：", font=(FONT_FAMILY, 12))
+        self.ios_fps_lbl = ctk.CTkLabel(opt_row, text=tr("更新率："), font=(FONT_FAMILY, 12))
         self.ios_fps_lbl.pack(side="left", padx=(0, 6))
         self.ios_fps_var = ctk.StringVar(value=f"{self.settings.get('ios_fps', 60)} FPS")
         self.ios_fps_menu = CleanOptionMenu(
@@ -260,7 +269,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.sw_ios_audio = ctk.CTkSwitch(
             opt_row,
-            text="同步聲音至電腦",
+            text=tr("同步聲音至電腦"),
             font=(FONT_FAMILY, 12),
         )
         if self.settings.get("ios_audio", True):
@@ -269,19 +278,20 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.gui_mode_hint_lbl = ctk.CTkLabel(
             self.ctrl_card,
-            text="提示：目前使用一鍵下載攜帶版核心，裝置名稱與畫質設定請於啟動後的 UxPlay 視窗內調整。",
+            text=tr("提示：目前使用一鍵下載攜帶版核心，裝置名稱與畫質設定請於啟動後的 UxPlay 視窗內調整。"),
             font=(FONT_FAMILY, 11),
             anchor="w",
             wraplength=700,
             justify="left",
         )
+        enable_auto_wrap(self.gui_mode_hint_lbl)
 
         self.btn_row = ctk.CTkFrame(self.ctrl_card, fg_color="transparent")
         self.btn_row.pack(fill="x", padx=14, pady=(0, 10))
 
         self.start_btn = ctk.CTkButton(
             self.btn_row,
-            text="開啟 AirPlay 接收服務",
+            text=tr("開啟 AirPlay 接收服務"),
             height=40,
             corner_radius=18,
             font=(FONT_FAMILY, 14, "bold"),
@@ -291,7 +301,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.stop_btn = ctk.CTkButton(
             self.btn_row,
-            text="停止接收",
+            text=tr("停止接收"),
             width=116,
             height=40,
             corner_radius=18,
@@ -306,7 +316,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.tip_title = ctk.CTkLabel(
             self.tip_card,
-            text="iPhone / iPad 快速連線步驟",
+            text=tr("iPhone / iPad 快速連線步驟"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -314,7 +324,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.tip_body = ctk.CTkLabel(
             self.tip_card,
-            text=(
+            text=tr(
                 "1. 確認 iPhone / iPad 和這台電腦連接在同一個 Wi-Fi。\n"
                 "2. 按下上方「開啟 AirPlay 接收服務」（若首次使用，請先按最上方「一鍵下載並安裝核心」）。\n"
                 "3. 從 iPhone 螢幕右上角往下滑開啟「控制中心」→ 點選「螢幕鏡像輸出」→ 選擇這台電腦即可開始同步畫面與聲音。"
@@ -324,6 +334,7 @@ class IOSTab(ctk.CTkScrollableFrame):
             justify="left",
             wraplength=700,
         )
+        enable_auto_wrap(self.tip_body)
         self.tip_body.pack(fill="x", padx=14, pady=(0, 8))
 
     def _safe_after(self, ms: int, callback: Callable[[], None]) -> None:
@@ -348,11 +359,11 @@ class IOSTab(ctk.CTkScrollableFrame):
             self.core_card.pack(fill="x", padx=12, pady=(0, 8), before=self.env_card)
 
         ip = get_local_ip()
-        self.ip_lbl.configure(text=f"電腦目前區域網路 IP：{ip}")
+        self.ip_lbl.configure(text=tr("電腦目前區域網路 IP：{ip}", ip=ip))
 
         mode = self.binary_manager.get_uxplay_mode()
         if mode == "gui":
-            self.bonjour_lbl.configure(text="廣播服務：已安裝攜帶版 AirPlay 核心（內建 mDNS，免額外安裝 Bonjour）")
+            self.bonjour_lbl.configure(text=tr("廣播服務：已安裝攜帶版 AirPlay 核心（內建 mDNS，免額外安裝 Bonjour）"))
             # 攜帶版 GUI 核心不吃命令列參數，停用無效欄位並清楚提示，避免使用者誤以為設定失效
             self.name_entry.configure(state="disabled")
             self.ios_res_menu.configure(state="disabled")
@@ -361,7 +372,7 @@ class IOSTab(ctk.CTkScrollableFrame):
             self.gui_mode_hint_lbl.pack(fill="x", padx=14, pady=(0, 8), before=self.btn_row)
         else:
             _, bonjour_msg = check_bonjour_service()
-            self.bonjour_lbl.configure(text=f"Bonjour 狀態：{bonjour_msg}")
+            self.bonjour_lbl.configure(text=tr("Bonjour 狀態：{status}", status=bonjour_msg))
             self.name_entry.configure(state="normal")
             self.ios_res_menu.configure(state="normal")
             self.ios_fps_menu.configure(state="normal")
@@ -372,7 +383,7 @@ class IOSTab(ctk.CTkScrollableFrame):
         if self._downloading:
             return
         self._downloading = True
-        self.download_btn.configure(state="disabled", text="下載安裝中...")
+        self.download_btn.configure(state="disabled", text=tr("下載安裝中..."))
         self.import_zip_btn.configure(state="disabled")
         self.download_status_lbl.pack(fill="x", padx=14, pady=(0, 4))
         self.download_bar.pack(fill="x", padx=14, pady=(0, 8))
@@ -383,17 +394,17 @@ class IOSTab(ctk.CTkScrollableFrame):
             self._safe_after(0, lambda t=text: self.download_status_lbl.configure(text=t))
 
         def _worker() -> None:
-            ok, msg = False, "下載安裝發生異常。"
+            ok, msg = False, tr("下載安裝發生異常。")
             try:
                 ok, msg = self.binary_manager.download_uxplay(progress_cb=_progress, log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"下載安裝失敗：{exc}"
+                msg = tr("下載安裝失敗：{error}", error=exc)
 
             def _done() -> None:
                 self._downloading = False
-                self.download_btn.configure(state="normal", text="一鍵下載並安裝核心")
+                self.download_btn.configure(state="normal", text=tr("一鍵下載並安裝核心"))
                 self.import_zip_btn.configure(state="normal")
-                self.download_status_lbl.configure(text=msg if not ok else "安裝完成！")
+                self.download_status_lbl.configure(text=msg if not ok else tr("安裝完成！"))
                 self.airplay_status_lbl.configure(text=msg)
                 if ok:
                     self.download_status_lbl.pack_forget()
@@ -409,31 +420,31 @@ class IOSTab(ctk.CTkScrollableFrame):
         if self._downloading:
             return
         chosen = filedialog.askopenfilename(
-            title="請選擇已下載的 UxPlay Windows 壓縮檔 (.zip)",
-            filetypes=[("ZIP 壓縮檔", "*.zip"), ("所有檔案", "*.*")],
+            title=tr("請選擇已下載的 UxPlay Windows 壓縮檔 (.zip)"),
+            filetypes=[(tr("ZIP 壓縮檔"), "*.zip"), (tr("所有檔案"), "*.*")],
         )
         if not chosen:
             return
 
         self._downloading = True
         self.download_btn.configure(state="disabled")
-        self.import_zip_btn.configure(state="disabled", text="匯入中...")
-        self.download_status_lbl.configure(text="正在解壓縮並匯入 AirPlay 核心，請稍候...")
+        self.import_zip_btn.configure(state="disabled", text=tr("匯入中..."))
+        self.download_status_lbl.configure(text=tr("正在解壓縮並匯入 AirPlay 核心，請稍候..."))
         self.download_status_lbl.pack(fill="x", padx=14, pady=(0, 4))
         self.download_bar.pack(fill="x", padx=14, pady=(0, 8))
         self.download_bar.set(0.5)
 
         def _worker() -> None:
-            ok, msg = False, "匯入發生異常。"
+            ok, msg = False, tr("匯入發生異常。")
             try:
                 ok, msg = self.binary_manager.import_uxplay_zip(Path(chosen), log_cb=self.log_cb)
             except Exception as exc:
-                msg = f"匯入壓縮檔失敗：{exc}"
+                msg = tr("匯入壓縮檔失敗：{error}", error=exc)
 
             def _done() -> None:
                 self._downloading = False
                 self.download_btn.configure(state="normal")
-                self.import_zip_btn.configure(state="normal", text="手動匯入 .zip")
+                self.import_zip_btn.configure(state="normal", text=tr("手動匯入 .zip"))
                 self.download_status_lbl.pack_forget()
                 self.download_bar.pack_forget()
                 self.airplay_status_lbl.configure(text=msg)
@@ -448,14 +459,15 @@ class IOSTab(ctk.CTkScrollableFrame):
     def _start_airplay(self) -> None:
         if self._stopping:
             return
-        name = self.name_entry.get().strip() or "QPhoneMirror-電腦"
+        name = self.name_entry.get().strip() or tr(DEFAULT_AIRPLAY_NAME)
         fps = int(self.ios_fps_var.get().split()[0])
         res = self.ios_res_var.get()
         audio = bool(self.sw_ios_audio.get())
 
         self.settings.update(
             {
-                "ios_airplay_name": name,
+                # 使用者未修改預設名稱時存回中文原文，之後切換語言仍能顯示對應語言的預設名稱
+                "ios_airplay_name": DEFAULT_AIRPLAY_NAME if name == tr(DEFAULT_AIRPLAY_NAME) else name,
                 "ios_fps": fps,
                 "ios_resolution": res,
                 "ios_audio": audio,
@@ -481,21 +493,21 @@ class IOSTab(ctk.CTkScrollableFrame):
             return
         self._stopping = True
         self.start_btn.configure(state="disabled")
-        self.stop_btn.configure(state="disabled", text="停止中...")
-        self.airplay_status_lbl.configure(text="正在停止 AirPlay 接收器，請稍候...")
+        self.stop_btn.configure(state="disabled", text=tr("停止中..."))
+        self.airplay_status_lbl.configure(text=tr("正在停止 AirPlay 接收器，請稍候..."))
 
         def _worker() -> None:
             try:
                 self.engine.stop_airplay(log_cb=self.log_cb)
             except Exception as exc:
-                self.log_cb(f"停止 AirPlay 接收器時發生錯誤：{exc}")
+                self.log_cb(tr("停止 AirPlay 接收器時發生錯誤：{error}", error=exc))
             finally:
 
                 def _done() -> None:
                     self._stopping = False
                     self.start_btn.configure(state="normal")
-                    self.stop_btn.configure(state="normal", text="停止接收")
-                    self.airplay_status_lbl.configure(text="AirPlay 接收器已停止。")
+                    self.stop_btn.configure(state="normal", text=tr("停止接收"))
+                    self.airplay_status_lbl.configure(text=tr("AirPlay 接收器已停止。"))
 
                 self._safe_after(0, _done)
 
