@@ -31,6 +31,7 @@ from config.settings import (
 )
 from config.i18n import LANG_ZH, LANGUAGE_DISPLAY_NAMES, get_language, is_english, tr
 from config.themes import (
+    CJK_FONT_FAMILY,
     CORNER_BTN,
     CORNER_CARD,
     CORNER_INPUT,
@@ -263,7 +264,7 @@ class QPhoneMirrorApp(ctk.CTk):
         self.studio_link = ctk.CTkLabel(
             self.copyright_box,
             text=STUDIO_NAME,
-            font=("Microsoft JhengHei UI", 10, "underline"),
+            font=(CJK_FONT_FAMILY, 10, "underline"),
             cursor="hand2",
         )
         self.studio_link.pack(side="left")
@@ -313,7 +314,8 @@ class QPhoneMirrorApp(ctk.CTk):
             height=30,
             corner_radius=CORNER_INPUT,
             font=(FONT_FAMILY, 12, "bold"),
-            dropdown_font=(FONT_FAMILY, 12),
+            # 下拉清單同時列出「繁體中文」與「English」，固定用正黑體才能正確顯示中文
+            dropdown_font=(CJK_FONT_FAMILY, 12),
             command=self._on_language_changed,
         )
         self.lang_menu.pack(fill="x", padx=10, pady=(0, 8))

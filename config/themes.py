@@ -5,7 +5,9 @@ from typing import Dict, Any
 from config.i18n import is_english, tr
 
 # 英文介面改用 Segoe UI（Windows 標準英文字型）；遇到中文裝置名稱或路徑時 Windows 會自動以中文字型補字
-FONT_FAMILY = "Segoe UI" if is_english() else "Microsoft JhengHei UI"
+# 含中文的固定文字（語言選單的「繁體中文」、工作室名稱）一律用微軟正黑體，英文介面下才不會以替代字型顯示
+CJK_FONT_FAMILY = "Microsoft JhengHei UI"
+FONT_FAMILY = "Segoe UI" if is_english() else CJK_FONT_FAMILY
 CORNER_CARD = 18
 CORNER_BTN = 16
 CORNER_INPUT = 12
