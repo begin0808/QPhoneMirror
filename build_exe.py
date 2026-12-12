@@ -1,4 +1,8 @@
-"""QPhoneMirror 一鍵打包腳本（自動更新當日版本號並產出免裝 Python 的獨立 .exe 攜帶版）。"""
+"""QPhoneMirror 一鍵打包腳本（自動更新當日版本號並產出免裝 Python 的獨立 .exe 攜帶版）。
+
+用法：python build_exe.py                     版本號為當日日期（例如 V20261212）
+      python build_exe.py --version V20261212-2  同一天需要再次發布時，手動指定版本號
+"""
 
 from __future__ import annotations
 
@@ -16,7 +20,9 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parent
 ASSETS_DIR = ROOT / "assets"
 ICON_PATH = ASSETS_DIR / "qphonemirror.ico"
-DIST_NAME = "QPhoneMirror_繁中免安裝版"
+DIST_NAME = "QPhoneMirror_免安裝版"
+# 版本號格式：V + 8 位日期，同日重新發布時可加上 -2、-3 等序號
+VERSION_PATTERN = r"V\d{8}(?:-\d+)?"
 
 # 專用的乾淨打包環境：只安裝 requirements.txt，避免把系統 Python 上不相干的套件（如 cryptography、setuptools）打包進去
 BUILD_VENV = ROOT / ".venv-build"
@@ -88,28 +94,45 @@ def restore_user_data(backup_dir: Path, release_dir: Path) -> None:
     backup_dir.rmdir()
 
 
+def requested_version() -> Optional[str]:
+    """讀取 --version 參數（例如 --version V20261212-2）；格式不符時直接結束打包。"""
+    args = sys.argv[1:]
+    for idx, arg in enumerate(args):
+        if arg.startswith("--version="):
+            value = arg.split("=", 1)[1]
+        elif arg == "--version" and idx + 1 < len(args):
+            value = args[idx + 1]
+        else:
+            continue
+        if not re.fullmatch(VERSION_PATTERN, value):
+            print(f"版本號格式不正確：{value}（應為 V + 8 位日期，可加 -序號，例如 V20261212-2）")
+            sys.exit(2)
+        return value
+    return None
+
+
 def sync_build_version() -> str:
-    """自動將 config/settings.py 與中英文說明檔的版本號更新為當日日期 (VYYYYMMDD)。"""
-    today_ver = f"V{datetime.now().strftime('%Y%m%d')}"
+    """將 config/settings.py 與中英文說明檔的版本號更新為當日日期 (VYYYYMMDD)，或 --version 指定的版本號。"""
+    today_ver = requested_version() or f"V{datetime.now().strftime('%Y%m%d')}"
     today_year = datetime.now().strftime("%Y")
 
     settings_file = ROOT / "config" / "settings.py"
     if settings_file.is_file():
         content = settings_file.read_text(encoding="utf-8")
-        content = re.sub(r'APP_VERSION\s*=\s*"V\d{8}"', f'APP_VERSION = "{today_ver}"', content)
+        content = re.sub(rf'APP_VERSION\s*=\s*"{VERSION_PATTERN}"', f'APP_VERSION = "{today_ver}"', content)
         content = re.sub(r'COPYRIGHT_YEAR\s*=\s*"\d{4}"', f'COPYRIGHT_YEAR = "{today_year}"', content)
         settings_file.write_text(content, encoding="utf-8")
 
     readme_file = ROOT / "README_使用說明.txt"
     if readme_file.is_file():
         r_content = readme_file.read_text(encoding="utf-8")
-        r_content = re.sub(r"版本：V\d{8}", f"版本：{today_ver}", r_content)
+        r_content = re.sub(rf"版本：{VERSION_PATTERN}", f"版本：{today_ver}", r_content)
         readme_file.write_text(r_content, encoding="utf-8")
 
     readme_en = ROOT / "README_English.txt"
     if readme_en.is_file():
         e_content = readme_en.read_text(encoding="utf-8")
-        e_content = re.sub(r"Version: V\d{8}", f"Version: {today_ver}", e_content)
+        e_content = re.sub(rf"Version: {VERSION_PATTERN}", f"Version: {today_ver}", e_content)
         e_content = re.sub(r"\(c\) \d{4} Studio0808", f"(c) {today_year} Studio0808", e_content)
         readme_en.write_text(e_content, encoding="utf-8")
 
@@ -197,7 +220,7 @@ def build() -> None:
         sys.exit(res.returncode)
 
     built_dir = ROOT / "dist" / "QPhoneMirror"
-    # 發布資料夾名稱加上當日版本號（例如 QPhoneMirror_繁中免安裝版_V20261211），
+    # 發布資料夾名稱加上版本號（例如 QPhoneMirror_免安裝版_V20261211），
     # 每次打包產生新資料夾，不必改名或覆蓋使用者正在使用、可能被檔案總管開啟的舊版資料夾
     release_dir = ROOT / "dist" / f"{DIST_NAME}_{version}"
     if is_folder_in_use(release_dir):

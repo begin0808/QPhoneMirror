@@ -1,6 +1,6 @@
 ============================================================
 QPhoneMirror - Phone Mirroring & Screen Recorder (Portable)
-Version: V20261212
+Version: V20261212-2
 Mirror Android and iPhone to your PC, and record your screen in high quality.
 Free, no ads, no watermark. Nothing to install on the phone.
 (c) 2026 Studio0808 (https://begin0808.github.io/studio0808/)
