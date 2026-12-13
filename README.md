@@ -18,16 +18,6 @@
 
 ---
 
-## 介面實景預覽
-
-| 安卓手機投影（USB ＋ Wi-Fi 無線） | 蘋果 AirPlay（一鍵下載免裝 Bonjour） |
-| :---: | :---: |
-| ![安卓手機投影介面](assets/screenshots/01_android_mirror.png) | ![蘋果 AirPlay 介面](assets/screenshots/02_ios_airplay.png) |
-| **高畫質電腦螢幕錄影（系統音＋麥克風雙軌）** | **內建 9 大章節操作說明（支援反白複製）** |
-| ![電腦螢幕錄影介面](assets/screenshots/03_screen_recorder.png) | ![操作說明介面](assets/screenshots/04_user_guide.png) |
-
----
-
 ## 核心功能一覽
 
 ### 1. 安卓手機投影（Android USB ＋ Wi-Fi 無線）
@@ -72,68 +62,7 @@
 
 > **關於 Windows Defender SmartScreen 提示**
 > 由於個人開源專案未購買商業程式碼簽章憑證，首次執行 `QPhoneMirror.exe` 時 Windows 可能會顯示「Windows 已保護您的電腦」藍色提示。
-> 你可以點選 **「其他資訊」→「仍要執行」**；或者直接檢視本專案全部開源程式碼，依下方步驟自行於本機執行或重新打包。
-
----
-
-### 開發者（從原始碼執行或自行打包）
-
-**系統需求**：Windows 10 / 11（64 位元）、Python 3.11 以上。
-
-```powershell
-# 1. 下載專案原始碼
-git clone https://github.com/begin0808/QPhoneMirror.git
-cd QPhoneMirror
-
-# 2. 建議建立獨立虛擬環境並安裝套件
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-# 3. 直接啟動程式
-python main.py
-
-# 4. 如需自行打包獨立免安裝 .exe 與發布用 .zip（自動建立 .venv-build 乾淨打包環境並產出 SHA-256）
-python build_exe.py
-```
-
----
-
-## 專案目錄結構
-
-```text
-QPhoneMirror/
-├── main.py                      # 程式進入點
-├── build_exe.py                 # PyInstaller 一鍵打包腳本（乾淨虛擬環境、自動更新版本號、產出 .zip 與 SHA-256）
-├── requirements.txt             # Python 相依套件清單（鎖定實測版本）
-├── README_使用說明.txt           # 隨免安裝包附帶的離線純文字說明（中文）
-├── README_English.txt           # 隨免安裝包附帶的離線純文字說明（英文）
-├── config/
-│   ├── i18n.py                  # 介面語言判斷與 tr() 翻譯函式
-│   ├── locale_en.py             # 英文介面對照表與英文版操作說明
-│   ├── settings.py              # 路徑解析、儲存資料夾容錯與原子寫入設定管理
-│   └── themes.py                # 3 套高對比主題配色規範
-├── tools/
-│   └── check_i18n.py            # 檢查英文對照是否完整、佔位符是否一致
-├── core/
-│   ├── binary_manager.py        # Scrcpy / UxPlay / FFmpeg 檢測、一鍵下載、SHA-256 驗證與 Zip Slip 防護
-│   ├── android_engine.py        # ADB 裝置管理、Wi-Fi 配對、Scrcpy 投影、安全傳檔與優雅關閉
-│   ├── ios_engine.py            # UxPlay AirPlay 接收服務控制（GUI / CLI 雙模式）
-│   ├── miracast_helper.py       # Windows 原生無線投影通道啟動器
-│   ├── screen_recorder.py       # FFmpeg gdigrab + WASAPI 雙軌錄音與原子混流引擎
-│   └── window_finder.py         # Windows DWM 視窗列舉、多螢幕虛擬桌面邊界與 WM_CLOSE 工具
-└── ui/
-    ├── app_window.py            # 主視窗框架、DPI 精準置中與背景安全收尾
-    ├── icons.py                 # Pillow 4 倍超採樣全彩圖示繪製器
-    ├── components/
-    │   ├── clean_option_menu.py # 微軟正黑體與實心下三角箭頭下拉選單元件
-    │   ├── core_update_dialog.py # 核心更新／重新安裝對話框
-    │   └── log_console.py       # 執行緒安全佇列獨立彈出式執行紀錄視窗
-    ├── tab_android.py           # 安卓手機投影分頁
-    ├── tab_ios.py               # 蘋果 AirPlay 分頁
-    ├── tab_recorder.py          # 電腦螢幕錄影與多螢幕框選分頁
-    └── tab_guide.py             # 9 大章節可複製操作說明分頁
-```
+> 你可以點選 **「其他資訊」→「仍要執行」**；本專案的程式碼也全部公開在 GitHub，可隨時檢視。
 
 ---
 

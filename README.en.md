@@ -18,16 +18,6 @@
 
 ---
 
-## Screenshots
-
-| Android mirroring (USB + Wi-Fi) | Apple AirPlay (one-click core, no Bonjour needed) |
-| :---: | :---: |
-| ![Android mirroring](assets/screenshots/en/01_android_mirror.png) | ![Apple AirPlay](assets/screenshots/en/02_ios_airplay.png) |
-| **PC screen recording (system audio + microphone)** | **Built-in 9-chapter user guide (copyable text)** |
-| ![Screen recorder](assets/screenshots/en/03_screen_recorder.png) | ![User guide](assets/screenshots/en/04_user_guide.png) |
-
----
-
 ## Features
 
 ### 1. Android mirroring (USB + Wi-Fi)
@@ -72,68 +62,7 @@
 
 > **About the Windows Defender SmartScreen prompt**
 > This personal open-source project does not use a commercial code-signing certificate, so the first launch of `QPhoneMirror.exe` may show a blue "Windows protected your PC" prompt.
-> Click **More info → Run anyway**, or review the full source code and run or build it yourself using the steps below.
-
----
-
-### Developers (run from source or build it yourself)
-
-**Requirements**: Windows 10 / 11 (64-bit), Python 3.11 or later.
-
-```powershell
-# 1. Get the source code
-git clone https://github.com/begin0808/QPhoneMirror.git
-cd QPhoneMirror
-
-# 2. Create a virtual environment and install dependencies (versions are pinned to tested releases)
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-# 3. Run the app
-python main.py
-
-# 4. Build the portable .exe and release .zip (creates a clean .venv-build environment and a SHA-256 checksum)
-python build_exe.py
-```
-
----
-
-## Project structure
-
-```text
-QPhoneMirror/
-├── main.py                      # Entry point
-├── build_exe.py                 # One-click PyInstaller build (clean venv, version stamping, .zip and SHA-256)
-├── requirements.txt             # Python dependencies (pinned to tested versions)
-├── README_使用說明.txt           # Offline plain-text guide shipped with the portable build (Chinese)
-├── README_English.txt           # Offline plain-text guide shipped with the portable build (English)
-├── config/
-│   ├── i18n.py                  # Interface language detection and the tr() helper
-│   ├── locale_en.py             # English UI strings and the English user guide
-│   ├── settings.py              # Path resolution, save-folder fallback and atomic settings storage
-│   └── themes.py                # The three high-contrast color themes
-├── tools/
-│   └── check_i18n.py            # Checks that every UI string has an English translation
-├── core/
-│   ├── binary_manager.py        # Scrcpy / UxPlay / FFmpeg detection, download, SHA-256 check, staged install, Zip Slip protection
-│   ├── android_engine.py        # ADB devices, Wi-Fi pairing, Scrcpy mirroring, safe file transfer, graceful shutdown
-│   ├── ios_engine.py            # UxPlay AirPlay receiver control (GUI / CLI modes)
-│   ├── miracast_helper.py       # Opens Windows' built-in wireless display receiver
-│   ├── screen_recorder.py       # FFmpeg gdigrab + WASAPI dual-track recording, A/V sync, muxing and crash recovery
-│   └── window_finder.py         # Windows DWM window listing, multi-monitor bounds and WM_CLOSE helpers
-└── ui/
-    ├── app_window.py            # Main window, DPI-aware centering and safe background shutdown
-    ├── icons.py                 # Full-color icons drawn with Pillow (4x supersampling)
-    ├── components/
-    │   ├── clean_option_menu.py # Drop-down menu with Microsoft JhengHei font and a solid arrow
-    │   ├── core_update_dialog.py # Core update / reinstall dialog
-    │   └── log_console.py       # Thread-safe, queue-based pop-up log window
-    ├── tab_android.py           # Android mirroring tab
-    ├── tab_ios.py               # Apple AirPlay tab
-    ├── tab_recorder.py          # PC screen recording tab and multi-monitor region selector
-    └── tab_guide.py             # 9-chapter copyable user guide tab
-```
+> Click **More info → Run anyway**. The full source code is also public on GitHub for anyone to review.
 
 ---
 
