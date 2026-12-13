@@ -2,6 +2,7 @@
 
 - 膠囊形、永遠在最上層、可拖曳，預設位於螢幕右上角。
 - 以 Windows「排除擷取」設定隱藏於所有螢幕錄影之外（自己的螢幕看得到，錄出的影片裡沒有）。
+- 螢幕錄影可暫停／繼續：暫停時計時凍結，繼續後接續累計。
 - 停止後顯示「儲存中…」，完成後顯示結果並保留視窗，由使用者自行關閉；
   開始下一段錄影時沿用同一個視窗並重新計時。
 """
@@ -35,6 +36,10 @@ HUD = {
     "text_dim": "#C5C9D6",
     "recording": "#FF6B7A",
     "saving": "#FFC061",
+    "paused": "#FFC061",
+    "pause": "#FFC061",
+    "pause_hover": "#E8A945",
+    "pause_text": "#23252F",
     "done": "#5FD993",
     "failed": "#FF6B7A",
     "stop": "#C73446",
@@ -47,6 +52,7 @@ HUD = {
 
 STATE_HIDDEN = "hidden"
 STATE_RECORDING = "recording"
+STATE_PAUSED = "paused"
 STATE_SAVING = "saving"
 STATE_DONE = "done"
 STATE_FAILED = "failed"
@@ -93,12 +99,16 @@ class RecordingIndicator:
         on_open_folder: Callable[[], None],
         slot: int = 0,
         on_tick: Optional[Callable[[str], None]] = None,
+        on_pause: Optional[Callable[[], None]] = None,
     ) -> None:
         self._master = master
         self._source_label = source_label
         self._on_stop = on_stop
         self._on_open_folder = on_open_folder
         self._on_tick = on_tick
+        self._on_pause = on_pause
+        self._accum = 0.0
+        self._pause_busy = False
         self._slot = slot
         self._theme: Optional[Dict[str, Any]] = None
         self._win: Optional[ctk.CTkToplevel] = None
@@ -120,9 +130,20 @@ class RecordingIndicator:
     def is_recording(self) -> bool:
         return self._state == STATE_RECORDING
 
+    @property
+    def is_paused(self) -> bool:
+        return self._state == STATE_PAUSED
+
+    @property
+    def is_active(self) -> bool:
+        """錄影中或暫停中（錄影工作尚未結束）。"""
+        return self._state in (STATE_RECORDING, STATE_PAUSED)
+
     def elapsed_seconds(self) -> float:
         if self._state == STATE_RECORDING:
-            return time.monotonic() - self._start_ts
+            return self._accum + time.monotonic() - self._start_ts
+        if self._state == STATE_PAUSED:
+            return self._accum
         return self._final_elapsed
 
     def elapsed_text(self) -> str:
@@ -132,26 +153,54 @@ class RecordingIndicator:
     def start(self) -> None:
         """開始（或重新開始）計時；視窗已開著時直接沿用並歸零。"""
         self._start_ts = time.monotonic()
+        self._accum = 0.0
         self._final_elapsed = 0.0
+        self._pause_busy = False
         self._status_override = None
         self._state = STATE_RECORDING
         self._ensure_window()
         self._render()
         self._schedule_tick()
 
-    def set_saving(self) -> None:
+    def pause(self) -> None:
+        """凍結計時（錄影已暫停）。"""
         if self._state != STATE_RECORDING:
             return
-        self._final_elapsed = time.monotonic() - self._start_ts
+        self._accum += time.monotonic() - self._start_ts
+        self._state = STATE_PAUSED
+        self._cancel_tick()
+        self._render()
+        self._notify_tick()
+
+    def resume(self) -> None:
+        """從暫停處接續計時。"""
+        if self._state != STATE_PAUSED:
+            return
+        self._start_ts = time.monotonic()
+        self._state = STATE_RECORDING
+        self._render()
+        self._schedule_tick()
+
+    def set_pause_busy(self, busy: bool) -> None:
+        """暫停／繼續切換進行中時停用該按鈕，避免連按。"""
+        self._pause_busy = bool(busy)
+        self._render()
+
+    def set_saving(self) -> None:
+        if self._state not in (STATE_RECORDING, STATE_PAUSED):
+            return
+        self._final_elapsed = self.elapsed_seconds()
         self._state = STATE_SAVING
+        self._cancel_tick()
         self._render()
 
     def set_done(self, ok: bool, status_text: Optional[str] = None) -> None:
         """顯示存檔結果，視窗保留到使用者自行關閉。"""
         if self._state == STATE_HIDDEN:
             return
-        if self._state == STATE_RECORDING:
-            self._final_elapsed = time.monotonic() - self._start_ts
+        if self._state in (STATE_RECORDING, STATE_PAUSED):
+            self._final_elapsed = self.elapsed_seconds()
+        self._cancel_tick()
         self._state = STATE_DONE if ok else STATE_FAILED
         self._status_override = status_text
         self._render()
@@ -210,6 +259,15 @@ class RecordingIndicator:
             corner_radius=14,
             font=(FONT_FAMILY, 12, "bold"),
             command=self._handle_stop,
+        )
+        self.pause_btn = ctk.CTkButton(
+            row,
+            text="",
+            width=70,
+            height=28,
+            corner_radius=14,
+            font=(FONT_FAMILY, 12, "bold"),
+            command=self._handle_pause,
         )
         self.folder_btn = ctk.CTkButton(
             row,
@@ -280,6 +338,12 @@ class RecordingIndicator:
             text_color=HUD["text"],
             text_color_disabled=HUD["text_dim"],
         )
+        self.pause_btn.configure(
+            fg_color=HUD["pause"],
+            hover_color=HUD["pause_hover"],
+            text_color=HUD["pause_text"],
+            text_color_disabled=HUD["text_dim"],
+        )
         self.folder_btn.configure(fg_color=HUD["folder"], hover_color=HUD["folder_hover"], text_color=HUD["text"])
         self.close_btn.configure(fg_color=HUD["close"], hover_color=HUD["close_hover"], text_color=HUD["text"])
         self._render()
@@ -291,6 +355,7 @@ class RecordingIndicator:
         state = self._state
         status_text = {
             STATE_RECORDING: tr("錄影中"),
+            STATE_PAUSED: tr("已暫停"),
             STATE_SAVING: tr("儲存中…"),
             STATE_DONE: tr("已儲存完成"),
             STATE_FAILED: tr("儲存失敗"),
@@ -305,10 +370,19 @@ class RecordingIndicator:
         self.status_lbl.configure(text=status_text, text_color=status_color)
         self.time_lbl.configure(text=self.elapsed_text())
 
-        for btn in (self.stop_btn, self.folder_btn, self.close_btn):
+        for btn in (self.pause_btn, self.stop_btn, self.folder_btn, self.close_btn):
             btn.pack_forget()
-        if state in (STATE_RECORDING, STATE_SAVING):
-            recording = state == STATE_RECORDING
+        if state in (STATE_RECORDING, STATE_PAUSED, STATE_SAVING):
+            recording = state in (STATE_RECORDING, STATE_PAUSED)
+            if self._on_pause is not None and recording:
+                paused = state == STATE_PAUSED
+                busy = self._pause_busy
+                self.pause_btn.configure(
+                    text=("▶ " + tr("繼續")) if paused else ("‖ " + tr("暫停")),
+                    state="disabled" if busy else "normal",
+                    fg_color=HUD["close"] if busy else HUD["pause"],
+                )
+                self.pause_btn.pack(side="left", padx=(0, 6))
             # 儲存中改為灰底，停用狀態的文字仍保持足夠對比
             self.stop_btn.configure(
                 state="normal" if recording else "disabled",
@@ -362,6 +436,13 @@ class RecordingIndicator:
                 pass
             self._tick_job = None
 
+    def _notify_tick(self) -> None:
+        if self._on_tick:
+            try:
+                self._on_tick(self.elapsed_text())
+            except Exception:
+                pass
+
     def _tick(self) -> None:
         self._tick_job = None
         if self._state != STATE_RECORDING or self._win is None:
@@ -372,17 +453,17 @@ class RecordingIndicator:
             self.dot.configure(text_color=HUD["recording"] if self._blink_on else HUD["bg"])
         except Exception:
             return
-        if self._on_tick:
-            try:
-                self._on_tick(self.elapsed_text())
-            except Exception:
-                pass
+        self._notify_tick()
         self._tick_job = self._master.after(250, self._tick)
 
     # ── 互動 ──
     def _handle_stop(self) -> None:
-        if self._state == STATE_RECORDING:
+        if self._state in (STATE_RECORDING, STATE_PAUSED):
             self._on_stop()
+
+    def _handle_pause(self) -> None:
+        if self._on_pause is not None and not self._pause_busy and self._state in (STATE_RECORDING, STATE_PAUSED):
+            self._on_pause()
 
     def _drag_start(self, event: tk.Event) -> None:
         if self._win is None:

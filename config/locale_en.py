@@ -167,6 +167,28 @@ EN: dict[str, str] = {
     "停止並儲存 MP4（{time}）": "Stop & Save ({time})",
     "準備錄影...": "Starting...",
     "QPhoneMirror 錄影計時": "QPhoneMirror Recording Timer",
+    "暫停": "Pause",
+    "繼續": "Resume",
+    "已暫停": "Paused",
+    "錄影已暫停": "Recording paused",
+    "正在暫停錄影...": "Pausing...",
+    "正在繼續錄影...": "Resuming...",
+    "暫停錄影發生錯誤：{error}": "Could not pause: {error}",
+    "錄影已暫停，按下「繼續」接續錄影。": "Recording paused. Click Resume to continue.",
+    "目前無法暫停錄影。": "Can't pause right now.",
+    "目前無法繼續錄影。": "Can't resume right now.",
+    "已繼續錄影。": "Recording resumed.",
+    "繼續錄影失敗：{error}": "Could not resume: {error}",
+    "錄影工作階段已結束": "The recording has already ended",
+    "正在接合 {count} 段錄影...": "Joining {count} recorded parts...",
+    "無法接合各段錄影": "Could not join the recorded parts",
+    "_第{n}段": "_part{n}",
+    "各段錄影無法接合，已分別儲存為 {count} 個檔案：{name} 等。": (
+        "The parts could not be joined, so they were saved as {count} separate files: {name} and others."
+    ),
+    "錄影已暫停（{time}）— 按下「繼續」接續錄影，或按下「停止並儲存 MP4」完成存檔": (
+        "Paused at {time}. Click Resume to continue, or Stop & Save to finish."
+    ),
     "開啟無線投影接收": "Open Wireless Display",
     "正在進行免插線無線配對（{target}）...": "Pairing with {target}...",
     "無線配對發生未知錯誤。": "Unknown pairing error.",

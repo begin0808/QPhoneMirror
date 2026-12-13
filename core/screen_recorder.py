@@ -26,7 +26,7 @@ import psutil
 from config.i18n import tr
 from config.settings import resolve_captures_dir, set_hidden_attribute
 from core.binary_manager import BinaryManager
-from core.window_finder import get_primary_monitor_bounds, get_virtual_screen_bounds
+from core.window_finder import focus_and_get_window_rect, get_primary_monitor_bounds, get_virtual_screen_bounds
 
 LogCallback = Optional[Callable[[str], None]]
 ExitCallback = Optional[Callable[[int, Optional[Path]], None]]
@@ -307,6 +307,17 @@ class _WasapiWavRecorder:
                     pass
 
 
+@dataclass
+class _Segment:
+    """一段錄影（暫停會把一次錄影分成多段）：FFmpeg 視訊暫存檔與同時段的音訊暫存檔。"""
+
+    video: Optional[Path]
+    recorders: list
+    start_perf: float
+    first_frame_perf: Optional[float] = None
+    elapsed: float = 0.0
+
+
 class ScreenRecorderEngine:
     """封裝 FFmpeg 與 WASAPI 音訊擷取，支援全螢幕／單選程式視窗／自訂區域高畫質錄影。"""
 
@@ -331,15 +342,22 @@ class ScreenRecorderEngine:
         self._stop_done_event = threading.Event()
         self._stop_done_event.set()
         self._last_saved_path: Optional[Path] = None
+        # 暫停功能：一次錄影（工作階段）由一或多段組成
+        self._session: Optional[dict] = None
+        self._segments: List[_Segment] = []
+        self._seg_index = 0
+        self._paused = False
+        self._transition = False  # 暫停或繼續的切換進行中
 
     def is_recording(self) -> bool:
+        """錄影工作階段進行中（含暫停中），尚未按下停止。"""
         with self._lock:
-            return self._proc is not None and self._proc.poll() is None
+            return self._session is not None and not self._finalizing
 
     def is_busy(self) -> bool:
-        """錄影進行中或正在封裝／混流收尾中皆回傳 True。"""
+        """錄影進行中、暫停中或正在封裝／混流收尾中皆回傳 True。"""
         with self._lock:
-            return self._finalizing or (self._proc is not None and self._proc.poll() is None)
+            return self._finalizing or self._session is not None
 
     def wait_until_idle(self, timeout: Optional[float] = None) -> bool:
         """等待正在進行中的停止與混流收尾執行緒完成。"""
@@ -483,13 +501,17 @@ class ScreenRecorderEngine:
         cmd.append(str(output_path))
         return cmd
 
+    def is_paused(self) -> bool:
+        with self._lock:
+            return self._session is not None and self._paused
+
     def start_recording(
         self,
         options: ScreenRecordOptions,
         log_cb: LogCallback = None,
         on_exit: ExitCallback = None,
     ) -> tuple[bool, str, Optional[Path]]:
-        """啟動高畫質電腦螢幕錄影（支援系統聲音內錄與耳機麥克風雙軌收音）。"""
+        """啟動高畫質電腦螢幕錄影（支援系統聲音內錄、耳機麥克風雙軌收音與暫停）。"""
         if self.is_busy():
             return False, tr("前一段錄影正在進行或合成封裝中，請稍候完成後再開始新錄影。"), self._output_path
 
@@ -521,40 +543,14 @@ class ScreenRecorderEngine:
 
         final_out = _unique_output_path(captures_dir, "ScreenRecord", ".mp4")
 
-        use_wasapi_audio = bool(options.system_audio or (options.mic_enabled and options.mic_device.strip()))
-        audio_recorders: List[_WasapiWavRecorder] = []
-        temp_dir: Optional[Path] = None
-
-        if use_wasapi_audio:
-            try:
-                # 暫存資料夾建在儲存資料夾底下（同磁碟機），杜絕跨磁碟機搬移失敗與 C 槽爆滿
-                temp_dir = Path(tempfile.mkdtemp(prefix=TEMP_DIR_PREFIX, dir=str(captures_dir)))
-                set_hidden_attribute(temp_dir)
-            except Exception as exc:
-                msg = tr("無法建立錄影暫存資料夾：{error}", error=exc)
-                self._log(log_cb, msg)
-                return False, msg, None
-
-            video_target = temp_dir / "video_only.mp4"
-            if options.system_audio:
-                audio_recorders.append(
-                    _WasapiWavRecorder("", True, temp_dir / "sys_audio.wav", on_notice=log_cb)
-                )
-            if options.mic_enabled and options.mic_device.strip():
-                audio_recorders.append(
-                    _WasapiWavRecorder(options.mic_device.strip(), False, temp_dir / "mic_audio.wav", on_notice=log_cb)
-                )
-        else:
-            video_target = final_out
-
-        cmd = self.build_ffmpeg_command(
-            ffmpeg,
-            options,
-            video_target,
-            include_dshow_mic=False,
-            resolved_region=resolved_region,
-            crash_safe=temp_dir is not None,
-        )
+        try:
+            # 每一段錄影都先寫進暫存資料夾（建在儲存資料夾底下，同磁碟機），停止時再合成為單一 MP4
+            temp_dir = Path(tempfile.mkdtemp(prefix=TEMP_DIR_PREFIX, dir=str(captures_dir)))
+            set_hidden_attribute(temp_dir)
+        except Exception as exc:
+            msg = tr("無法建立錄影暫存資料夾：{error}", error=exc)
+            self._log(log_cb, msg)
+            return False, msg, None
 
         if options.mode == "fullscreen":
             mode_txt = tr("全螢幕 {size}", size=f"{resolved_region[2]}x{resolved_region[3]}")
@@ -572,13 +568,67 @@ class ScreenRecorderEngine:
         audio_summary = tr(" ＋ ").join(audio_tags) if audio_tags else tr("純畫面無聲")
 
         self._log(log_cb, tr("開始電腦螢幕錄影（{mode} / {fps}FPS / {audio}），目標：{file}", mode=mode_txt, fps=options.fps, audio=audio_summary, file=final_out.name))
-        self._stopping = False
 
+        with self._lock:
+            self._stopping = False
+            self._paused = False
+            self._segments = []
+            self._seg_index = 0
+            self._output_path = final_out
+            self._temp_dir = temp_dir
+            self._session = {
+                "ffmpeg": ffmpeg,
+                "options": options,
+                "region": resolved_region,
+                "log_cb": log_cb,
+                "on_exit": on_exit,
+            }
+
+        ok, err = self._start_segment()
+        if not ok:
+            with self._lock:
+                self._session = None
+                self._temp_dir = None
+            self._cleanup_temp(temp_dir)
+            msg = tr("啟動電腦螢幕錄影失敗：{error}", error=err)
+            self._log(log_cb, msg)
+            return False, msg, None
+        return True, tr("正在錄製電腦螢幕（{mode} / {audio}）", mode=mode_txt, audio=audio_summary), final_out
+
+    def _start_segment(self) -> tuple[bool, str]:
+        """啟動一段錄影（開始錄影或暫停後繼續時呼叫）：FFmpeg 擷取畫面，WASAPI 同時收錄音訊。"""
+        with self._lock:
+            session = self._session
+            temp_dir = self._temp_dir
+            idx = self._seg_index
+            self._seg_index += 1
+        if session is None or temp_dir is None:
+            return False, tr("錄影工作階段已結束")
+        options: ScreenRecordOptions = session["options"]
+        log_cb = session["log_cb"]
+
+        video_target = temp_dir / f"video_{idx:02d}.mp4"
+        recorders: List[_WasapiWavRecorder] = []
+        if options.system_audio:
+            recorders.append(_WasapiWavRecorder("", True, temp_dir / f"sys_audio_{idx:02d}.wav", on_notice=log_cb))
+        if options.mic_enabled and options.mic_device.strip():
+            recorders.append(
+                _WasapiWavRecorder(options.mic_device.strip(), False, temp_dir / f"mic_audio_{idx:02d}.wav", on_notice=log_cb)
+            )
+
+        cmd = self.build_ffmpeg_command(
+            session["ffmpeg"],
+            options,
+            video_target,
+            include_dshow_mic=False,
+            resolved_region=session["region"],
+            crash_safe=True,
+        )
         try:
             # 先啟動 FFmpeg（以 DPI 感知模式執行），再立即開始收錄 WASAPI 音訊
             proc = subprocess.Popen(
                 cmd,
-                cwd=str(ffmpeg.parent),
+                cwd=str(session["ffmpeg"].parent),
                 env=_dpi_aware_env(),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -592,36 +642,130 @@ class ScreenRecorderEngine:
             with self._lock:
                 self._video_first_frame_perf = None
             # 音訊立即開始收錄；與畫面第一格的實際時間差會在合成時依量測結果精準裁切或補齊
-            for rec in audio_recorders:
+            for rec in recorders:
                 rec.start()
         except Exception as exc:
-            for rec in audio_recorders:
+            for rec in recorders:
                 rec.stop()
-            self._cleanup_temp(temp_dir)
-            msg = tr("啟動電腦螢幕錄影失敗：{error}", error=exc)
-            self._log(log_cb, msg)
-            return False, msg, None
+            return False, str(exc)
 
         with self._lock:
             self._proc = proc
-            self._output_path = final_out
             self._video_temp_path = video_target
-            self._temp_dir = temp_dir
-            self._audio_recorders = audio_recorders
+            self._audio_recorders = recorders
             self._video_start_perf = video_start_perf
 
-        watcher = threading.Thread(
+        threading.Thread(
             target=self._watch_process,
-            args=(proc, final_out, log_cb, on_exit),
+            args=(proc, log_cb, session["on_exit"]),
             daemon=True,
-        )
-        watcher.start()
-        return True, tr("正在錄製電腦螢幕（{mode} / {audio}）", mode=mode_txt, audio=audio_summary), final_out
+        ).start()
+        return True, ""
+
+    @staticmethod
+    def _stop_ffmpeg(proc: subprocess.Popen) -> None:
+        """通知 FFmpeg 正常結束（寫入檔尾）；逾時才強制結束。"""
+        try:
+            if proc.stdin and not proc.stdin.closed:
+                proc.stdin.write("q\n")
+                proc.stdin.flush()
+                proc.stdin.close()
+            proc.wait(timeout=8)
+        except Exception:
+            try:
+                parent = psutil.Process(proc.pid)
+                for child in parent.children(recursive=True):
+                    try:
+                        child.terminate()
+                    except Exception:
+                        pass
+                parent.terminate()
+                parent.wait(timeout=3)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+    def _wait_transition(self, timeout: float = 20.0) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            with self._lock:
+                if not self._transition:
+                    return
+            time.sleep(0.05)
+
+    def pause_recording(self, log_cb: LogCallback = None) -> tuple[bool, str]:
+        """暫停錄影：結束目前這一段（畫面與聲音），保留在暫存資料夾，繼續時再開新的一段。"""
+        with self._lock:
+            proc = self._proc
+            if (
+                self._session is None
+                or self._paused
+                or self._transition
+                or self._finalizing
+                or proc is None
+                or proc.poll() is not None
+            ):
+                return False, tr("目前無法暫停錄影。")
+            self._transition = True
+            # 先讓監看執行緒知道這一段是正常結束，不是意外中止
+            self._proc = None
+            recorders = self._audio_recorders
+            self._audio_recorders = []
+            video = self._video_temp_path
+            start_perf = self._video_start_perf
+            first_frame = self._video_first_frame_perf
+        try:
+            self._stop_ffmpeg(proc)
+            for rec in recorders:
+                rec.stop()
+            segment = _Segment(video, recorders, start_perf, first_frame, max(0.0, time.perf_counter() - start_perf))
+            with self._lock:
+                self._segments.append(segment)
+                self._paused = True
+            msg = tr("錄影已暫停，按下「繼續」接續錄影。")
+            self._log(log_cb, msg)
+            return True, msg
+        finally:
+            with self._lock:
+                self._transition = False
+
+    def resume_recording(self, log_cb: LogCallback = None) -> tuple[bool, str]:
+        """暫停後繼續錄影：以相同的畫面大小開始新的一段（指定視窗模式會跟著視窗的新位置）。"""
+        with self._lock:
+            if self._session is None or not self._paused or self._transition or self._finalizing:
+                return False, tr("目前無法繼續錄影。")
+            self._transition = True
+            session = self._session
+        try:
+            options: ScreenRecordOptions = session["options"]
+            if options.mode == "window" and options.target_hwnd:
+                rect = focus_and_get_window_rect(options.target_hwnd)
+                if rect:
+                    x, y, _w, _h = normalize_even_region(rect)
+                    width, height = session["region"][2], session["region"][3]
+                    moved = clamp_region_to_virtual_screen((x, y, width, height))
+                    # 只有完整落在螢幕內時才跟著移動；大小必須和前幾段相同，最後才能無損接合
+                    if moved and moved[2] == width and moved[3] == height:
+                        session["region"] = moved
+            ok, err = self._start_segment()
+            if not ok:
+                msg = tr("繼續錄影失敗：{error}", error=err)
+                self._log(log_cb, msg)
+                return False, msg
+            with self._lock:
+                self._paused = False
+            msg = tr("已繼續錄影。")
+            self._log(log_cb, msg)
+            return True, msg
+        finally:
+            with self._lock:
+                self._transition = False
 
     def _watch_process(
         self,
         proc: subprocess.Popen,
-        final_out: Path,
         log_cb: LogCallback,
         on_exit: ExitCallback,
     ) -> None:
@@ -647,72 +791,80 @@ class ScreenRecorderEngine:
 
         code = proc.wait()
         with self._lock:
-            is_manual_stop = self._stopping
-            if self._proc is proc and not is_manual_stop:
-                self._proc = None
-                recorders = list(self._audio_recorders)
-                video_temp = self._video_temp_path
-                temp_dir = self._temp_dir
-                self._audio_recorders = []
-                self._video_temp_path = None
-                self._temp_dir = None
-            else:
-                recorders = []
-                video_temp = None
-                temp_dir = None
+            # 手動停止或暫停時，這一段由 stop_recording／pause_recording 負責收尾
+            if self._stopping or self._proc is not proc or self._session is None:
+                return
+            # 非預期結束：把整個工作階段（含暫停前的各段）以「中斷保留」收尾
+            self._session = None
+            self._paused = False
+            recorders = list(self._audio_recorders)
+            start_perf = self._video_start_perf
+            last = _Segment(
+                self._video_temp_path,
+                recorders,
+                start_perf,
+                self._video_first_frame_perf,
+                max(0.0, time.perf_counter() - start_perf),
+            )
+            segments = self._segments + [last]
+            self._segments = []
+            self._proc = None
+            self._audio_recorders = []
+            self._video_temp_path = None
+            temp_dir = self._temp_dir
+            self._temp_dir = None
+            final_out = self._output_path
+            self._finalizing = True
+            self._stop_done_event.clear()
 
-        if not is_manual_stop:
+        saved_path: Optional[Path] = None
+        try:
             for rec in recorders:
                 rec.stop()
-
-            saved_path: Optional[Path] = None
-            if temp_dir and video_temp and video_temp != final_out:
-                if video_temp.is_file() and video_temp.stat().st_size > 1024:
-                    rescue_path = final_out.with_name(f"{final_out.stem}{tr('_中斷保留')}.mp4")
-                    try:
-                        if not self._remux_to_standard_mp4(video_temp, rescue_path):
-                            shutil.move(str(video_temp), str(rescue_path))
-                        saved_path = rescue_path
-                        self._log(log_cb, tr("已搶救意外中斷前的錄影畫面：{file}", file=rescue_path.name))
-                    except Exception as exc:
-                        self._log(log_cb, tr("搶救暫存影片失敗：{error}", error=exc))
-                self._cleanup_temp(temp_dir)
-            elif final_out.is_file() and final_out.stat().st_size > 1024:
-                saved_path = final_out
-
             reason_hint = tr("（{reason}）", reason=tail_lines[-1]) if tail_lines else ""
             self._log(log_cb, tr("電腦螢幕錄影意外中止（狀態碼 {code}）{reason}，請檢視執行紀錄確認原因。", code=code, reason=reason_hint))
-            if on_exit:
-                try:
-                    on_exit(code, saved_path)
-                except Exception:
-                    pass
+            if final_out is not None:
+                rescue_out = final_out.with_name(f"{final_out.stem}{tr('_中斷保留')}.mp4")
+                ok, _msg, path = self._finalize_segments(segments, rescue_out, temp_dir, log_cb)
+                if ok and path is not None:
+                    saved_path = path
+                    self._log(log_cb, tr("已搶救意外中斷前的錄影畫面：{file}", file=path.name))
+        except Exception as exc:
+            self._log(log_cb, tr("搶救暫存影片失敗：{error}", error=exc))
+        finally:
+            with self._lock:
+                self._finalizing = False
+            self._stop_done_event.set()
+        if on_exit:
+            try:
+                on_exit(code, saved_path)
+            except Exception:
+                pass
 
     def stop_recording(self, log_cb: LogCallback = None) -> tuple[bool, str, Optional[Path]]:
-        """安全通知 FFmpeg 寫入 MP4 檔尾並進行防重入保護，若有音訊軌則原子混流成單一 MP4。"""
+        """停止錄影並合成單一 MP4（含暫停前的各段）；具防重入保護，重複呼叫會等待同一次收尾完成。"""
+        self._wait_transition()
         with self._lock:
             if self._finalizing:
                 wait_ev = self._stop_done_event
                 already_finalizing = True
-                proc = None
-                final_out = self._output_path
-                video_temp = None
-                temp_dir = None
-                recorders: List[_WasapiWavRecorder] = []
-                video_start_perf = 0.0
             else:
                 already_finalizing = False
+                if self._session is None:
+                    return False, tr("目前沒有進行中的電腦螢幕錄影。"), self._output_path
                 proc = self._proc
                 final_out = self._output_path
-                video_temp = self._video_temp_path
                 temp_dir = self._temp_dir
                 recorders = list(self._audio_recorders)
-                video_start_perf = self._video_start_perf
-                if not proc or proc.poll() is not None:
-                    return False, tr("目前沒有進行中的電腦螢幕錄影。"), final_out
+                video = self._video_temp_path
+                start_perf = self._video_start_perf
+                segments = list(self._segments)
                 # 鎖定收尾狀態，防止重複呼叫 stop_recording 或關閉程式中斷混流
                 self._stopping = True
                 self._finalizing = True
+                self._session = None
+                self._paused = False
+                self._segments = []
                 self._stop_done_event.clear()
 
         if already_finalizing:
@@ -724,34 +876,16 @@ class ScreenRecorderEngine:
 
         try:
             self._log(log_cb, tr("正在結束錄影並封裝 MP4 影片檔，請稍候..."))
-
-            # 先安全結束 FFmpeg（讓音訊完整涵蓋到最後一幀），再停止 WASAPI 錄音
-            try:
-                if proc.stdin and not proc.stdin.closed:
-                    proc.stdin.write("q\n")
-                    proc.stdin.flush()
-                    proc.stdin.close()
-                proc.wait(timeout=8)
-            except Exception:
-                try:
-                    parent = psutil.Process(proc.pid)
-                    for child in parent.children(recursive=True):
-                        try:
-                            child.terminate()
-                        except Exception:
-                            pass
-                    parent.terminate()
-                    parent.wait(timeout=3)
-                except Exception:
-                    try:
-                        proc.kill()
-                    except Exception:
-                        pass
-
-            for rec in recorders:
-                rec.stop()
-
-            elapsed_sec = max(1.0, time.perf_counter() - video_start_perf) if video_start_perf else 60.0
+            if proc is not None:
+                # 先安全結束 FFmpeg（讓音訊完整涵蓋到最後一幀），再停止 WASAPI 錄音
+                self._stop_ffmpeg(proc)
+                for rec in recorders:
+                    rec.stop()
+                with self._lock:
+                    first_frame = self._video_first_frame_perf
+                segments.append(
+                    _Segment(video, recorders, start_perf, first_frame, max(0.0, time.perf_counter() - start_perf))
+                )
 
             with self._lock:
                 self._proc = None
@@ -759,83 +893,252 @@ class ScreenRecorderEngine:
                 self._video_temp_path = None
                 self._temp_dir = None
 
-            # 若有 WASAPI 音訊暫存軌，以 -c:v copy 高速無損混流為最終 MP4
-            if temp_dir and video_temp and final_out and video_temp != final_out:
-                valid_recorders = [
-                    r
-                    for r in recorders
-                    if r.out_wav.is_file() and r.frames_written > 0 and r.out_wav.stat().st_size > 44
-                ]
-                for r in recorders:
-                    if r.error:
-                        self._log(log_cb, tr("音訊收錄提示：{error}", error=r.error))
-                    if r.discontinuity_count > 0:
-                        self._log(log_cb, tr("音訊緩衝提醒：錄影期間發生 {count} 次微小音訊中斷。", count=r.discontinuity_count))
-
-                if video_temp.is_file() and valid_recorders:
-                    with self._lock:
-                        first_frame_perf = self._video_first_frame_perf
-                    offsets = self._compute_audio_offsets(valid_recorders, video_start_perf, first_frame_perf, log_cb)
-                    mux_ok, mux_err = self._mux_video_and_audio(
-                        video_temp,
-                        valid_recorders,
-                        final_out,
-                        elapsed_sec=elapsed_sec,
-                        log_cb=log_cb,
-                        offsets=offsets,
-                    )
-                    if mux_ok:
-                        self._cleanup_temp(temp_dir)
-                    else:
-                        rescued = final_out.with_name(f"{final_out.stem}{tr('_無音訊')}.mp4")
-                        try:
-                            final_out.parent.mkdir(parents=True, exist_ok=True)
-                            shutil.move(str(video_temp), str(rescued))
-                            self._cleanup_temp(temp_dir)
-                            self._last_saved_path = rescued
-                            msg = tr("音訊合成失敗（{error}），已保留完整純畫面影片：{name}", error=mux_err, name=rescued.name)
-                            self._log(log_cb, msg)
-                            return True, msg, rescued
-                        except Exception as move_exc:
-                            self._last_saved_path = video_temp
-                            msg = tr(
-                                "音訊合成失敗且搬移暫存檔異常（{error}），原始影片保留於：{path}", error=move_exc, path=video_temp
-                            )
-                            self._log(log_cb, msg)
-                            return False, msg, video_temp
-                elif video_temp.is_file():
-                    try:
-                        final_out.parent.mkdir(parents=True, exist_ok=True)
-                        # 暫存影片為分段式 MP4，優先無損重新封裝為一般 MP4；失敗才直接搬移（分段式仍可播放）
-                        if not self._remux_to_standard_mp4(video_temp, final_out, elapsed_sec):
-                            shutil.move(str(video_temp), str(final_out))
-                        self._cleanup_temp(temp_dir)
-                    except Exception as move_exc:
-                        self._last_saved_path = video_temp
-                        msg = tr("無法將錄影檔搬移至目的地（{error}），原始影片已保留於：{path}", error=move_exc, path=video_temp)
-                        self._log(log_cb, msg)
-                        return False, msg, video_temp
-                else:
-                    self._cleanup_temp(temp_dir)
-
-            if final_out and final_out.is_file() and final_out.stat().st_size > 1024:
-                self._last_saved_path = final_out
-                msg = tr("錄影已完成並儲存至：{path}", path=final_out)
-                self._log(log_cb, msg)
-                ui_msg = tr("錄影已完成並儲存：{name}", name=final_out.name)
-                if self._is_mostly_black(final_out, elapsed_sec):
-                    self._log(log_cb, tr(BLACK_SCREEN_HINT))
-                    ui_msg = f"{ui_msg}{tr('。')}{tr(BLACK_SCREEN_HINT)}"
-                return True, ui_msg, final_out
-
-            self._last_saved_path = None
-            msg = tr("已停止錄影（未產生有效檔案，請檢視執行紀錄）。")
-            self._log(log_cb, msg)
-            return False, msg, final_out
+            return self._finalize_segments(segments, final_out, temp_dir, log_cb)
         finally:
             with self._lock:
                 self._finalizing = False
             self._stop_done_event.set()
+
+    def _finalize_segments(
+        self,
+        segments: List["_Segment"],
+        final_out: Path,
+        temp_dir: Optional[Path],
+        log_cb: LogCallback = None,
+        check_black: bool = True,
+    ) -> tuple[bool, str, Optional[Path]]:
+        """把各段錄影合成為單一 MP4：每段先各自對齊並合成聲音，再無損接合。
+
+        任何一步失敗都盡量保留已錄內容：聲音合成失敗改存純畫面，接合失敗改存成多個分段檔案。
+        保留檔仍在暫存資料夾時不會刪除暫存資料夾。
+        """
+        valid = [s for s in segments if s.video is not None and s.video.is_file() and s.video.stat().st_size > 1024]
+        total_elapsed = max(1.0, sum(s.elapsed for s in valid)) if valid else 1.0
+        if not valid:
+            self._last_saved_path = None
+            self._cleanup_temp(temp_dir)
+            msg = tr("已停止錄影（未產生有效檔案，請檢視執行紀錄）。")
+            self._log(log_cb, msg)
+            return False, msg, final_out
+
+        final_out.parent.mkdir(parents=True, exist_ok=True)
+        has_audio = any(getattr(s, "recorders", None) for s in valid)
+        if len(valid) > 1:
+            self._log(log_cb, tr("正在接合 {count} 段錄影...", count=len(valid)))
+
+        # 1. 每段各自合成（單段直接輸出為最終檔名）
+        parts: List[Path] = []
+        audio_error: Optional[str] = None
+        for idx, seg in enumerate(valid):
+            out = final_out if len(valid) == 1 else temp_dir / f"part_{idx:02d}.mp4"
+            ok, err = self._finalize_one_segment(seg, out, has_audio, log_cb)
+            if not ok:
+                audio_error = err or tr("FFmpeg 回傳狀態碼 {code}", code="?")
+                break
+            parts.append(out)
+
+        saved: Optional[Path] = None
+        msg = ""
+        ok_result = True
+        if audio_error is None:
+            if len(parts) == 1:
+                saved = parts[0]
+            elif self._concat_parts(parts, final_out, total_elapsed):
+                saved = final_out
+            else:
+                # 各段都已含聲音，只是無法接合：直接分段保存，保留聲音
+                saved_parts = self._save_parts_separately(parts, final_out)
+                if saved_parts:
+                    self._cleanup_temp(temp_dir)
+                    self._last_saved_path = saved_parts[0]
+                    msg = tr("各段錄影無法接合，已分別儲存為 {count} 個檔案：{name} 等。", count=len(saved_parts), name=saved_parts[0].name)
+                    self._log(log_cb, msg)
+                    return True, msg, saved_parts[0]
+                saved = None
+                audio_error = tr("無法接合各段錄影")
+
+        if saved is None:
+            # 2. 備援：改存純畫面（仍盡量接成一個檔案），接合失敗則分段保存
+            ok_result, msg, saved = self._salvage_video_only(valid, final_out, temp_dir, total_elapsed, audio_error, log_cb)
+            if saved is not None and temp_dir is not None and temp_dir in saved.parents:
+                self._last_saved_path = saved
+                return ok_result, msg, saved
+            self._cleanup_temp(temp_dir)
+            self._last_saved_path = saved
+            return ok_result, msg, saved
+
+        self._cleanup_temp(temp_dir)
+        self._last_saved_path = saved
+        self._log(log_cb, tr("錄影已完成並儲存至：{path}", path=saved))
+        ui_msg = tr("錄影已完成並儲存：{name}", name=saved.name)
+        if check_black and self._is_mostly_black(saved, total_elapsed):
+            self._log(log_cb, tr(BLACK_SCREEN_HINT))
+            ui_msg = f"{ui_msg}{tr('。')}{tr(BLACK_SCREEN_HINT)}"
+        return True, ui_msg, saved
+
+    def _finalize_one_segment(
+        self, seg: "_Segment", out: Path, session_has_audio: bool, log_cb: LogCallback
+    ) -> tuple[bool, str]:
+        recorders = list(getattr(seg, "recorders", None) or [])
+        valid_recorders = [
+            r for r in recorders if r.out_wav.is_file() and r.frames_written > 0 and r.out_wav.stat().st_size > 44
+        ]
+        for r in recorders:
+            if getattr(r, "error", None):
+                self._log(log_cb, tr("音訊收錄提示：{error}", error=r.error))
+            if getattr(r, "discontinuity_count", 0) > 0:
+                self._log(log_cb, tr("音訊緩衝提醒：錄影期間發生 {count} 次微小音訊中斷。", count=r.discontinuity_count))
+
+        if valid_recorders:
+            offsets = self._compute_audio_offsets(valid_recorders, seg.start_perf, seg.first_frame_perf, log_cb)
+            return self._mux_video_and_audio(
+                seg.video, valid_recorders, out, elapsed_sec=seg.elapsed, log_cb=log_cb, offsets=offsets
+            )
+        if session_has_audio:
+            # 這一段沒有可用的音訊（例如裝置中途失效）：補上靜音軌，各段格式一致才能接合
+            return self._mux_with_silence(seg.video, out, seg.elapsed)
+        # 保留原始分段：後面若有一段失敗，備援流程仍需要每一段的原始畫面
+        if self._remux_to_standard_mp4(seg.video, out, seg.elapsed, keep_src=True):
+            return True, ""
+        try:
+            shutil.copy2(str(seg.video), str(out))
+            return True, ""
+        except Exception as exc:
+            return False, str(exc)
+
+    @staticmethod
+    def _save_parts_separately(parts: List[Path], final_out: Path) -> List[Path]:
+        """把各段依序搬移為「原檔名_第N段.mp4」，回傳成功保存的檔案。"""
+        saved: List[Path] = []
+        for num, part in enumerate(parts, start=1):
+            dst = final_out.with_name(f"{final_out.stem}{tr('_第{n}段', n=num)}.mp4")
+            for idx in range(1, 1000):
+                if not dst.exists():
+                    break
+                dst = final_out.with_name(f"{final_out.stem}{tr('_第{n}段', n=num)}_{idx}.mp4")
+            try:
+                shutil.move(str(part), str(dst))
+                saved.append(dst)
+            except Exception:
+                pass
+        return saved
+
+    def _salvage_video_only(
+        self,
+        segments: List["_Segment"],
+        final_out: Path,
+        temp_dir: Optional[Path],
+        total_elapsed: float,
+        reason: Optional[str],
+        log_cb: LogCallback,
+    ) -> tuple[bool, str, Optional[Path]]:
+        target = final_out.with_name(f"{final_out.stem}{tr('_無音訊')}.mp4")
+        videos: List[Path] = []
+        for idx, seg in enumerate(segments):
+            if not seg.video.is_file():
+                continue
+            if temp_dir is not None:
+                out = temp_dir / f"vpart_{idx:02d}.mp4"
+                if self._remux_to_standard_mp4(seg.video, out, seg.elapsed):
+                    videos.append(out)
+                    continue
+            videos.append(seg.video)
+        if not videos:
+            self._last_saved_path = None
+            return False, tr("已停止錄影（未產生有效檔案，請檢視執行紀錄）。"), final_out
+
+        if len(videos) == 1 or self._concat_parts(videos, target, total_elapsed):
+            try:
+                if len(videos) == 1:
+                    shutil.move(str(videos[0]), str(target))
+                msg = tr("音訊合成失敗（{error}），已保留完整純畫面影片：{name}", error=reason, name=target.name)
+                self._log(log_cb, msg)
+                return True, msg, target
+            except Exception as move_exc:
+                msg = tr("音訊合成失敗且搬移暫存檔異常（{error}），原始影片保留於：{path}", error=move_exc, path=videos[0])
+                self._log(log_cb, msg)
+                return False, msg, videos[0]
+
+        # 無法接合：分段各自保存，不遺失任何一段
+        saved_parts = self._save_parts_separately(videos, final_out)
+        if not saved_parts:
+            msg = tr("無法將錄影檔搬移至目的地（{error}），原始影片已保留於：{path}", error=reason, path=videos[0])
+            self._log(log_cb, msg)
+            return False, msg, videos[0]
+        msg = tr("各段錄影無法接合，已分別儲存為 {count} 個檔案：{name} 等。", count=len(saved_parts), name=saved_parts[0].name)
+        self._log(log_cb, msg)
+        return True, msg, saved_parts[0]
+
+    def _concat_parts(self, parts: List[Path], out: Path, elapsed_sec: float) -> bool:
+        """以 FFmpeg concat 無損接合多段 MP4（各段編碼參數相同），成功才原子替換為 out。"""
+        ffmpeg = self.binary_manager.get_ffmpeg_path()
+        if not ffmpeg or not parts:
+            return False
+        list_file = parts[0].parent / "concat_list.txt"
+        tmp = out.with_name(f"{out.stem}.muxing.mp4")
+        try:
+            lines = []
+            for part in parts:
+                safe = part.resolve().as_posix().replace("'", "'\\''")
+                lines.append(f"file '{safe}'")
+            list_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            res = subprocess.run(
+                [
+                    str(ffmpeg), "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "concat", "-safe", "0", "-i", str(list_file),
+                    "-map", "0", "-c", "copy", "-movflags", "+faststart", str(tmp),
+                ],
+                capture_output=True,
+                timeout=max(300, int(elapsed_sec) + 120),
+                creationflags=CREATE_NO_WINDOW,
+            )
+            if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 1024:
+                os.replace(tmp, out)
+                return True
+        except Exception:
+            pass
+        finally:
+            try:
+                list_file.unlink(missing_ok=True)
+            except Exception:
+                pass
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return False
+
+    def _mux_with_silence(self, video: Path, out: Path, elapsed_sec: float) -> tuple[bool, str]:
+        ffmpeg = self.binary_manager.get_ffmpeg_path()
+        if not ffmpeg:
+            return False, tr("找不到 FFmpeg 執行檔")
+        tmp = out.with_name(f"{out.stem}.muxing.mp4")
+        try:
+            res = subprocess.run(
+                [
+                    str(ffmpeg), "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", str(video), "-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=stereo",
+                    "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                    "-shortest", "-movflags", "+faststart", str(tmp),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=max(300, int(elapsed_sec * 2.0) + 120),
+                creationflags=CREATE_NO_WINDOW,
+            )
+            if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 1024:
+                os.replace(tmp, out)
+                return True, ""
+            tmp.unlink(missing_ok=True)
+            return False, res.stderr.strip() or tr("FFmpeg 回傳狀態碼 {code}", code=res.returncode)
+        except Exception as exc:
+            try:
+                tmp.unlink(missing_ok=True)
+            except Exception:
+                pass
+            return False, str(exc)
 
     def _mux_video_and_audio(
         self,
@@ -947,7 +1250,7 @@ class ScreenRecorderEngine:
             self._log(log_cb, tr("音畫同步校正（{source}）：{notes}", source=source, notes=tr("、").join(notes)))
         return offsets
 
-    def _remux_to_standard_mp4(self, src: Path, dst: Path, elapsed_sec: float = 60.0) -> bool:
+    def _remux_to_standard_mp4(self, src: Path, dst: Path, elapsed_sec: float = 60.0, keep_src: bool = False) -> bool:
         """把分段式 MP4 無損（-c copy）重新封裝為一般 MP4（含 faststart），成功才原子替換為 dst。"""
         ffmpeg = self.binary_manager.get_ffmpeg_path()
         if not ffmpeg:
@@ -966,7 +1269,8 @@ class ScreenRecorderEngine:
             )
             if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 1024:
                 os.replace(tmp, dst)
-                src.unlink(missing_ok=True)
+                if not keep_src:
+                    src.unlink(missing_ok=True)
                 return True
         except Exception:
             pass
@@ -1056,29 +1360,47 @@ class ScreenRecorderEngine:
                 if now - newest < ORPHAN_MIN_AGE_SEC:
                     continue
 
-                video = temp_dir / "video_only.mp4"
-                if video.is_file() and video.stat().st_size > 1024:
+                segments = self._orphan_segments(temp_dir)
+                if segments:
                     started = datetime.fromtimestamp(temp_dir.stat().st_ctime)
                     target = _unique_output_path(base_dir, "ScreenRecord", f"{tr('_中斷復原')}.mp4", when=started)
-                    # WAV 每次寫入都會即時更新檔頭，程式被強制結束後仍可讀取，優先連同聲音一起救回
-                    wav_tracks = [
-                        SimpleNamespace(out_wav=w)
-                        for w in (temp_dir / "sys_audio.wav", temp_dir / "mic_audio.wav")
-                        if w.is_file() and w.stat().st_size > 44
-                    ]
                     try:
-                        muxed = False
-                        if wav_tracks:
-                            muxed, _ = self._mux_video_and_audio(video, wav_tracks, target, elapsed_sec=3600.0)
-                        if not muxed and not self._remux_to_standard_mp4(video, target):
-                            shutil.move(str(video), str(target))
-                        recovered.append(target)
-                        self._log(log_cb, tr("已救回上次未正常結束的錄影：{file}", file=target.name))
+                        ok, _msg, saved = self._finalize_segments(segments, target, temp_dir, check_black=False)
                     except Exception as exc:
+                        ok, saved = False, None
                         self._log(log_cb, tr("暫存錄影目前無法救回（{error}），將於下次啟動再試：{path}", error=exc, path=temp_dir))
-                        continue
+                    if ok and saved is not None:
+                        recovered.append(saved)
+                        self._log(log_cb, tr("已救回上次未正常結束的錄影：{file}", file=saved.name))
+                    continue
                 self._cleanup_temp(temp_dir)
         return recovered
+
+    @staticmethod
+    def _orphan_segments(temp_dir: Path) -> List[_Segment]:
+        """讀取殘留暫存資料夾中的各段錄影（相容舊版單段命名 video_only.mp4 / sys_audio.wav）。
+
+        WAV 每次寫入都會即時更新檔頭，程式被強制結束後仍可讀取，因此連同聲音一起救回。
+        """
+        pairs: List[Tuple[Path, List[Path]]] = []
+        legacy = temp_dir / "video_only.mp4"
+        if legacy.is_file():
+            pairs.append((legacy, [temp_dir / "sys_audio.wav", temp_dir / "mic_audio.wav"]))
+        for video in sorted(temp_dir.glob("video_[0-9][0-9].mp4")):
+            idx = video.stem.split("_")[-1]
+            pairs.append((video, [temp_dir / f"sys_audio_{idx}.wav", temp_dir / f"mic_audio_{idx}.wav"]))
+
+        segments: List[_Segment] = []
+        for video, wavs in pairs:
+            if not video.is_file() or video.stat().st_size <= 1024:
+                continue
+            tracks = [
+                SimpleNamespace(out_wav=w, frames_written=1, error=None, discontinuity_count=0, start_perf=None, is_loopback=False)
+                for w in wavs
+                if w.is_file() and w.stat().st_size > 44
+            ]
+            segments.append(_Segment(video, tracks, 0.0, None, 3600.0))
+        return segments
 
     @staticmethod
     def _cleanup_temp(temp_dir: Optional[Path]) -> None:

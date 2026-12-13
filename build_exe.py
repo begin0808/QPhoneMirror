@@ -139,32 +139,54 @@ def sync_build_version() -> str:
     return today_ver
 
 
-def generate_cute_icon(icon_path: Path) -> Path:
-    """使用 Pillow 繪製可愛馬卡龍薄荷＋櫻花粉圓角手機圖示 (.ico)。"""
+ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+
+
+def render_icon(size: int):
+    """依目標尺寸各自繪製一張圖示（8 倍超採樣後縮小，邊緣平滑）。
+
+    小尺寸會加粗外框，避免在工作列（20～40 像素）縮小後糊成一片。
+    """
     from PIL import Image, ImageDraw
 
-    icon_path.parent.mkdir(parents=True, exist_ok=True)
-    size = 256
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ss = 8
+    n = size * ss
+    unit = n / 256.0
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # 薄荷綠大圓角背景
-    draw.rounded_rectangle([14, 14, 242, 242], radius=64, fill="#56C596")
-    # 奶油白圓角手機外框
-    draw.rounded_rectangle([68, 36, 188, 220], radius=30, fill="#FFFDF9", outline="#3D405B", width=6)
-    # 櫻花粉螢幕內頁
-    draw.rounded_rectangle([82, 58, 174, 188], radius=16, fill="#FF8BA7")
-    # 可愛表情細節
-    draw.ellipse([104, 102, 118, 116], fill="#FFFDF9")
-    draw.ellipse([138, 102, 152, 116], fill="#FFFDF9")
-    draw.arc([110, 114, 146, 142], start=15, end=165, fill="#FFFDF9", width=5)
-    # 底部 Home 圓點
-    draw.ellipse([120, 198, 136, 212], fill="#56C596")
+    def box(x0, y0, x1, y1):
+        return [round(x0 * unit), round(y0 * unit), round(x1 * unit), round(y1 * unit)]
 
-    img.save(
+    # 外框粗細至少約 1.6 個目標像素，小尺寸仍有清楚的深色輪廓
+    outline = max(14 * unit, 1.6 * ss)
+    tile_margin = 6 if size >= 48 else 2
+
+    # 較飽和的薄荷綠底
+    draw.rounded_rectangle(box(tile_margin, tile_margin, 256 - tile_margin, 256 - tile_margin), radius=round(58 * unit), fill="#21A86F")
+    # 手機：放大佔比，深色粗外框
+    phone = box(58, 22, 198, 234)
+    draw.rounded_rectangle(phone, radius=round(32 * unit), fill="#23263A")
+    inset = round(outline)
+    draw.rounded_rectangle(
+        [phone[0] + inset, phone[1] + inset, phone[2] - inset, phone[3] - inset],
+        radius=max(1, round(32 * unit) - inset),
+        fill="#FFFFFF",
+    )
+    # 鮮明的粉紅螢幕（不畫笑臉與 Home 鍵，小尺寸也保持乾淨）
+    draw.rounded_rectangle(box(76, 42, 180, 214), radius=round(14 * unit), fill="#FF4F85")
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def generate_cute_icon(icon_path: Path) -> Path:
+    """產生多尺寸 .ico：每個尺寸各自繪製，而非由大圖統一縮小。"""
+    icon_path.parent.mkdir(parents=True, exist_ok=True)
+    images = [render_icon(s) for s in sorted(ICON_SIZES, reverse=True)]
+    images[0].save(
         icon_path,
         format="ICO",
-        sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)],
+        sizes=[(s, s) for s in sorted(ICON_SIZES, reverse=True)],
+        append_images=images[1:],
     )
     return icon_path
 

@@ -204,6 +204,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self._active_target_hwnd: int = 0
         self._finalizing = False
         self._starting = False
+        self._pause_busy = False
         self.record_indicator = RecordingIndicator(
             self,
             source_label=tr("螢幕錄影"),
@@ -211,6 +212,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
             on_open_folder=self._open_captures_dir,
             slot=0,
             on_tick=lambda _t: self._refresh_action_buttons(),
+            on_pause=self._toggle_pause,
         )
         self._window_map: Dict[str, WindowInfo] = {}
         self._mode_label_to_key = {tr(label): key for key, label in MODE_OPTIONS}
@@ -579,6 +581,17 @@ class RecorderTab(ctk.CTkScrollableFrame):
         )
         self.start_btn.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
+        self.pause_btn = ctk.CTkButton(
+            action_frame,
+            text=tr("暫停"),
+            width=96,
+            height=42,
+            corner_radius=18,
+            font=(FONT_FAMILY, 14, "bold"),
+            command=self._toggle_pause,
+        )
+        self.pause_btn.pack(side="left", padx=(0, 8))
+
         self.stop_btn = ctk.CTkButton(
             action_frame,
             text=tr("停止並儲存 MP4"),
@@ -911,6 +924,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
             self._safe_after(0, _ui_done)
 
+        self._pause_busy = False
         ok, msg, _ = self.engine.start_recording(opts, log_cb=self.log_cb, on_exit=_on_exit)
         self.status_lbl.configure(text=msg)
         if ok:
@@ -958,6 +972,94 @@ class RecorderTab(ctk.CTkScrollableFrame):
 
         threading.Thread(target=_worker, daemon=True).start()
 
+    # ── 暫停／繼續 ──
+    def _toggle_pause(self) -> None:
+        if self._pause_busy or self._finalizing or self._starting or not self.engine.is_recording():
+            return
+        if self.engine.is_paused():
+            self._resume_recording()
+        else:
+            self._pause_recording()
+
+    def _set_pause_busy(self, busy: bool) -> None:
+        self._pause_busy = busy
+        self.record_indicator.set_pause_busy(busy)
+        self._refresh_action_buttons()
+
+    def _pause_recording(self) -> None:
+        self.record_indicator.pause()
+        self._set_pause_busy(True)
+        self.status_lbl.configure(text=tr("正在暫停錄影..."))
+
+        def _worker() -> None:
+            ok, msg = False, tr("目前無法暫停錄影。")
+            try:
+                ok, msg = self.engine.pause_recording(log_cb=self.log_cb)
+            except Exception as exc:
+                msg = tr("暫停錄影發生錯誤：{error}", error=exc)
+                self.log_cb(msg)
+            finally:
+                def _done() -> None:
+                    self._set_pause_busy(False)
+                    if self._finalizing or not self.engine.is_recording():
+                        return
+                    if not ok and not self.engine.is_paused():
+                        self.record_indicator.resume()
+                    self.status_lbl.configure(text=msg)
+                    self._refresh_action_buttons()
+
+                self._safe_after(0, _done)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _resume_recording(self) -> None:
+        self._set_pause_busy(True)
+        self.status_lbl.configure(text=tr("正在繼續錄影..."))
+        minimized_by_us = False
+        delay = 0
+        if bool(self.sw_minimize.get()):
+            try:
+                already_iconic = self.winfo_toplevel().state() == "iconic"
+            except Exception:
+                already_iconic = False
+            if not already_iconic:
+                # 與開始錄影相同：先縮小主視窗，畫面中才不會出現本程式
+                self.on_minimize_app()
+                minimized_by_us = True
+                delay = 450
+
+        def _launch() -> None:
+            if self._finalizing or not self.engine.is_recording():
+                self._set_pause_busy(False)
+                return
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _worker() -> None:
+            ok, msg = False, tr("目前無法繼續錄影。")
+            try:
+                ok, msg = self.engine.resume_recording(log_cb=self.log_cb)
+            except Exception as exc:
+                msg = tr("繼續錄影失敗：{error}", error=exc)
+                self.log_cb(msg)
+            finally:
+                def _done() -> None:
+                    self._set_pause_busy(False)
+                    if self._finalizing or not self.engine.is_recording():
+                        return
+                    if ok:
+                        self.record_indicator.resume()
+                    elif minimized_by_us:
+                        self.on_restore_app()
+                    self.status_lbl.configure(text=msg)
+                    self._refresh_action_buttons()
+
+                self._safe_after(0, _done)
+
+        if delay:
+            self._safe_after(delay, _launch)
+        else:
+            _launch()
+
     def _refresh_action_buttons(self) -> None:
         """沒有錄影時「停止並儲存」無法按；錄影或合成中「開始」無法按，停止按鈕顯示已錄時間。"""
         if not hasattr(self, "stop_btn"):
@@ -965,12 +1067,16 @@ class RecorderTab(ctk.CTkScrollableFrame):
         try:
             recording = self.engine.is_recording()
             busy = self.engine.is_busy()
+            paused = recording and not self._finalizing and self.engine.is_paused()
         except Exception:
             return
         if self._starting:
             start_text, stop_text = tr("準備錄影..."), tr("停止並儲存 MP4")
         elif self._finalizing or (busy and not recording):
             start_text, stop_text = tr("儲存合成中..."), tr("儲存合成中...")
+        elif paused:
+            start_text = tr("錄影已暫停")
+            stop_text = tr("停止並儲存 MP4（{time}）", time=self.record_indicator.elapsed_text())
         elif recording:
             start_text = tr("錄影進行中...")
             stop_text = tr("停止並儲存 MP4（{time}）", time=self.record_indicator.elapsed_text())
@@ -980,6 +1086,14 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self._style_action_button(self.start_btn, not busy and not self._starting, start_text, theme["accent_primary"], theme["accent_primary_hover"])
         self._style_action_button(
             self.stop_btn, recording and not self._finalizing, stop_text, theme["accent_secondary"], theme["accent_secondary_hover"]
+        )
+        pause_enabled = recording and not self._finalizing and not self._starting and not self._pause_busy
+        self._style_action_button(
+            self.pause_btn,
+            pause_enabled,
+            tr("繼續") if paused else tr("暫停"),
+            theme["accent_warn"],
+            theme["accent_warn_hover"],
         )
         width = 236 if recording and not self._finalizing else 152
         if int(self.stop_btn.cget("width")) != width:
@@ -1005,9 +1119,16 @@ class RecorderTab(ctk.CTkScrollableFrame):
         if not self.engine.is_recording():
             self._stop_timer()
             return
-        elapsed = int(max(0.0, time.monotonic() - self._record_start_ts))
-        hrs, rem = divmod(elapsed, 3600)
-        mins, secs = divmod(rem, 60)
+        if self.engine.is_paused() or self._pause_busy:
+            if not self._pause_busy:
+                self.status_lbl.configure(
+                    text=tr(
+                        "錄影已暫停（{time}）— 按下「繼續」接續錄影，或按下「停止並儲存 MP4」完成存檔",
+                        time=self.record_indicator.elapsed_text(),
+                    )
+                )
+            self._timer_job = self.after(1000, self._tick_timer)
+            return
         extra = ""
         if self._active_target_hwnd:
             alive, minimized = is_window_alive_and_minimized(self._active_target_hwnd)
@@ -1018,7 +1139,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self.status_lbl.configure(
             text=tr(
                 "正在錄製電腦螢幕（{time}）{extra} — 按下下方「停止並儲存 MP4」完成存檔",
-                time=f"{hrs:02d}:{mins:02d}:{secs:02d}",
+                time=self.record_indicator.elapsed_text(),
                 extra=extra,
             )
         )
@@ -1141,6 +1262,11 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self.stop_btn.configure(
             fg_color=theme["accent_secondary"],
             hover_color=theme["accent_secondary_hover"],
+            text_color=theme["text_on_accent"],
+        )
+        self.pause_btn.configure(
+            fg_color=theme["accent_warn"],
+            hover_color=theme["accent_warn_hover"],
             text_color=theme["text_on_accent"],
         )
         self.record_indicator.apply_theme(theme)
