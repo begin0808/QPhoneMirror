@@ -17,6 +17,7 @@ from core.android_engine import AndroidDevice, AndroidEngine, MirrorOptions
 from core.binary_manager import BinaryManager
 from core.miracast_helper import open_phone_link, open_windows_wireless_display
 from ui.components.auto_wrap import enable_auto_wrap
+from ui.components.record_indicator import RecordingIndicator
 from ui.components.clean_option_menu import CleanOptionMenu
 
 # (設定值, 中文顯示名稱)；顯示名稱於建立介面時才經 tr() 轉為目前語言
@@ -79,6 +80,17 @@ class AndroidTab(ctk.CTkScrollableFrame):
         self._scan_seq = 0
         self._wifi_busy = False
         self._remote_buttons: List[ctk.CTkButton] = []
+        self._stopping = False
+        self._recording_serials: set = set()
+        self._record_failed = False
+        self.record_indicator = RecordingIndicator(
+            self,
+            source_label=tr("手機錄影"),
+            on_stop=self._stop_mirror,
+            on_open_folder=self._open_captures_dir,
+            slot=1,
+            on_tick=lambda _t: self._refresh_action_buttons(),
+        )
 
         self._res_label_to_key = {tr(label): key for key, label in RES_OPTIONS}
         self._res_key_to_label = {key: tr(label) for key, label in RES_OPTIONS}
@@ -229,6 +241,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
             dropdown_font=(FONT_FAMILY, 12),
         )
         self.device_menu.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.device_var.trace_add("write", lambda *_a: self._refresh_action_buttons())
 
         self.scan_btn = ctk.CTkButton(
             dev_row,
@@ -1123,18 +1136,83 @@ class AndroidTab(ctk.CTkScrollableFrame):
             return
 
         opts = self._build_mirror_options()
-        _, msg = self.engine.start_mirror(
+        was_running = self.engine.is_device_mirroring(dev.serial)
+        ok, msg = self.engine.start_mirror(
             device=dev,
             options=opts,
             log_cb=self.log_cb,
-            on_exit=lambda serial, code: self._safe_after(
-                0, lambda: self.device_status_lbl.configure(text=tr("投影視窗已關閉，隨時可再次按下「開始投影」。"))
-            ),
+            on_exit=lambda serial, code: self._safe_after(0, lambda: self._on_mirror_exit(serial, code)),
         )
         self.device_status_lbl.configure(text=msg)
+        if ok and opts.record_video and not was_running and self.engine.is_device_mirroring(dev.serial):
+            self._recording_serials.add(dev.serial)
+            if not self.record_indicator.is_recording:
+                self._record_failed = False
+                self.record_indicator.start()
+        self._refresh_action_buttons()
+
+    def _on_mirror_exit(self, serial: str, code: int) -> None:
+        if not self._stopping:
+            self.device_status_lbl.configure(text=tr("投影視窗已關閉，隨時可再次按下「開始投影」。"))
+        if serial in self._recording_serials:
+            self._recording_serials.discard(serial)
+            if code != 0:
+                self._record_failed = True
+            if not self._recording_serials:
+                if self._record_failed:
+                    self.record_indicator.set_done(False, tr("錄影可能不完整"))
+                else:
+                    self.record_indicator.set_done(True)
+        self._refresh_action_buttons()
+
+    def _refresh_action_buttons(self) -> None:
+        """依投影狀態更新「開始投影」與「停止投影」：沒有投影時無法停止，目前選取的手機投影中時無法再開始。"""
+        if not hasattr(self, "stop_btn"):
+            return
+        try:
+            dev = self._get_selected_device()
+            selected_running = bool(dev and self.engine.is_device_mirroring(dev.serial))
+            any_running = self.engine.is_mirroring()
+        except Exception:
+            return
+        start_enabled = not self._stopping and not selected_running
+        stop_enabled = not self._stopping and any_running
+        if self._stopping:
+            stop_text = tr("停止中...")
+        elif self.record_indicator.is_recording and any_running:
+            stop_text = tr("停止投影（{time}）", time=self.record_indicator.elapsed_text())
+        else:
+            stop_text = tr("停止投影")
+        start_text = tr("投影中…") if selected_running else tr("開始投影（支援電腦滑鼠與鍵盤操作）")
+        theme = self._theme
+        self._style_action_button(self.start_btn, start_enabled, start_text, theme["accent_primary"], theme["accent_primary_hover"])
+        self._style_action_button(self.stop_btn, stop_enabled, stop_text, theme["accent_secondary"], theme["accent_secondary_hover"])
+        width = 190 if "（" in stop_text or "(" in stop_text else 116
+        if int(self.stop_btn.cget("width")) != width:
+            self.stop_btn.configure(width=width)
+
+    def _style_action_button(self, btn: ctk.CTkButton, enabled: bool, text: str, fg: str, hover: str) -> None:
+        theme = self._theme
+        want = {
+            "state": "normal" if enabled else "disabled",
+            "text": text,
+            "fg_color": fg if enabled else theme["bg_badge"],
+        }
+        current = {key: btn.cget(key) for key in want}
+        if current != want:
+            btn.configure(
+                hover_color=hover,
+                text_color=theme["text_on_accent"],
+                text_color_disabled=theme["text_secondary"],
+                **want,
+            )
 
     def _stop_mirror(self) -> None:
-        self.stop_btn.configure(state="disabled", text=tr("停止中..."))
+        if self._stopping or not self.engine.is_mirroring():
+            return
+        self._stopping = True
+        self.record_indicator.set_saving()
+        self._refresh_action_buttons()
         self.device_status_lbl.configure(text=tr("正在安全關閉投影視窗並完成存檔，請稍候..."))
 
         def _worker() -> None:
@@ -1142,8 +1220,9 @@ class AndroidTab(ctk.CTkScrollableFrame):
                 self.engine.stop_all(log_cb=self.log_cb)
             finally:
                 def _done() -> None:
-                    self.stop_btn.configure(state="normal", text=tr("停止投影"))
+                    self._stopping = False
                     self.device_status_lbl.configure(text=tr("已安全停止所有安卓投影視窗。"))
+                    self._refresh_action_buttons()
 
                 self._safe_after(0, _done)
 
@@ -1273,6 +1352,8 @@ class AndroidTab(ctk.CTkScrollableFrame):
             hover_color=theme["accent_secondary_hover"],
             text_color=theme["text_on_accent"],
         )
+        self.record_indicator.apply_theme(theme)
+        self._refresh_action_buttons()
 
         self.screenshot_btn.configure(
             fg_color=theme["accent_info"],

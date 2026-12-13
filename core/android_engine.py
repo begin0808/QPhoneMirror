@@ -447,6 +447,12 @@ class AndroidEngine:
         self._log(log_cb, msg)
         return False, msg
 
+    def is_device_mirroring(self, serial: str) -> bool:
+        """指定裝置是否有執行中的投影視窗。"""
+        with self._lock:
+            proc = self._processes.get(serial)
+            return bool(proc and proc.poll() is None)
+
     def start_mirror(
         self,
         device: AndroidDevice,

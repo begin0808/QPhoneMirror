@@ -34,6 +34,7 @@ from core.window_finder import (
     list_open_windows,
 )
 from ui.components.auto_wrap import enable_auto_wrap
+from ui.components.record_indicator import RecordingIndicator
 from ui.components.clean_option_menu import CleanOptionMenu
 
 # (設定值, 中文顯示名稱)；顯示名稱於建立介面時才經 tr() 轉為目前語言
@@ -201,6 +202,15 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self._timer_job: Optional[str] = None
         self._record_start_ts: float = 0.0
         self._active_target_hwnd: int = 0
+        self._finalizing = False
+        self.record_indicator = RecordingIndicator(
+            self,
+            source_label=tr("螢幕錄影"),
+            on_stop=self._stop_recording,
+            on_open_folder=self._open_captures_dir,
+            slot=0,
+            on_tick=lambda _t: self._refresh_action_buttons(),
+        )
         self._window_map: Dict[str, WindowInfo] = {}
         self._mode_label_to_key = {tr(label): key for key, label in MODE_OPTIONS}
         self._mode_key_to_label = {key: tr(label) for key, label in MODE_OPTIONS}
@@ -876,11 +886,13 @@ class RecorderTab(ctk.CTkScrollableFrame):
             def _ui_done() -> None:
                 self._stop_timer()
                 self._active_target_hwnd = 0
-                self.start_btn.configure(state="normal", text=tr("開始電腦螢幕錄影"))
                 if saved_path:
                     self.status_lbl.configure(text=tr("錄影已結束並保留影片：{name}", name=saved_path.name))
+                    self.record_indicator.set_done(True, tr("錄影中斷，已保留影片"))
                 else:
                     self.status_lbl.configure(text=tr("錄影已結束（狀態碼 {code}），可檢視執行紀錄。", code=code))
+                    self.record_indicator.set_done(False, tr("錄影意外中止"))
+                self._refresh_action_buttons()
 
             self._safe_after(0, _ui_done)
 
@@ -889,7 +901,8 @@ class RecorderTab(ctk.CTkScrollableFrame):
         if ok:
             self._record_start_ts = time.monotonic()
             self._active_target_hwnd = opts.target_hwnd if opts.mode == "window" else 0
-            self.start_btn.configure(state="disabled", text=tr("錄影進行中..."))
+            self.record_indicator.start()
+            self._refresh_action_buttons()
             self._tick_timer()
             if bool(self.sw_minimize.get()):
                 self._safe_after(350, self.on_minimize_app)
@@ -899,13 +912,18 @@ class RecorderTab(ctk.CTkScrollableFrame):
             self.status_lbl.configure(text=tr("目前沒有進行中的電腦螢幕錄影。"))
             return
 
-        self.stop_btn.configure(state="disabled", text=tr("儲存合成中..."))
+        if self._finalizing:
+            return
+        self._finalizing = True
+        self.record_indicator.set_saving()
+        self._refresh_action_buttons()
         self.status_lbl.configure(text=tr("正在安全封裝並合成 MP4 影片檔，請稍候..."))
 
         def _worker() -> None:
             msg = tr("停止錄影時發生未預期錯誤，請檢視執行紀錄。")
+            ok = False
             try:
-                _, msg, _ = self.engine.stop_recording(log_cb=self.log_cb)
+                ok, msg, _ = self.engine.stop_recording(log_cb=self.log_cb)
             except Exception as exc:
                 msg = tr("停止錄影發生錯誤：{error}", error=exc)
                 self.log_cb(msg)
@@ -913,13 +931,55 @@ class RecorderTab(ctk.CTkScrollableFrame):
                 def _done() -> None:
                     self._stop_timer()
                     self._active_target_hwnd = 0
-                    self.stop_btn.configure(state="normal", text=tr("停止並儲存 MP4"))
-                    self.start_btn.configure(state="normal", text=tr("開始電腦螢幕錄影"))
+                    self._finalizing = False
+                    self.record_indicator.set_done(bool(ok))
                     self.status_lbl.configure(text=msg)
+                    self._refresh_action_buttons()
 
                 self._safe_after(0, _done)
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _refresh_action_buttons(self) -> None:
+        """沒有錄影時「停止並儲存」無法按；錄影或合成中「開始」無法按，停止按鈕顯示已錄時間。"""
+        if not hasattr(self, "stop_btn"):
+            return
+        try:
+            recording = self.engine.is_recording()
+            busy = self.engine.is_busy()
+        except Exception:
+            return
+        if self._finalizing or (busy and not recording):
+            start_text, stop_text = tr("儲存合成中..."), tr("儲存合成中...")
+        elif recording:
+            start_text = tr("錄影進行中...")
+            stop_text = tr("停止並儲存 MP4（{time}）", time=self.record_indicator.elapsed_text())
+        else:
+            start_text, stop_text = tr("開始電腦螢幕錄影"), tr("停止並儲存 MP4")
+        theme = self._theme
+        self._style_action_button(self.start_btn, not busy, start_text, theme["accent_primary"], theme["accent_primary_hover"])
+        self._style_action_button(
+            self.stop_btn, recording and not self._finalizing, stop_text, theme["accent_secondary"], theme["accent_secondary_hover"]
+        )
+        width = 236 if recording and not self._finalizing else 152
+        if int(self.stop_btn.cget("width")) != width:
+            self.stop_btn.configure(width=width)
+
+    def _style_action_button(self, btn: ctk.CTkButton, enabled: bool, text: str, fg: str, hover: str) -> None:
+        theme = self._theme
+        want = {
+            "state": "normal" if enabled else "disabled",
+            "text": text,
+            "fg_color": fg if enabled else theme["bg_badge"],
+        }
+        current = {key: btn.cget(key) for key in want}
+        if current != want:
+            btn.configure(
+                hover_color=hover,
+                text_color=theme["text_on_accent"],
+                text_color_disabled=theme["text_secondary"],
+                **want,
+            )
 
     def _tick_timer(self) -> None:
         if not self.engine.is_recording():
@@ -1063,3 +1123,5 @@ class RecorderTab(ctk.CTkScrollableFrame):
             hover_color=theme["accent_secondary_hover"],
             text_color=theme["text_on_accent"],
         )
+        self.record_indicator.apply_theme(theme)
+        self._refresh_action_buttons()
