@@ -10,7 +10,7 @@ import customtkinter as ctk
 
 from config.i18n import is_english, tr
 from config.themes import CORNER_CARD, FONT_FAMILY
-from ui.components.auto_wrap import enable_auto_wrap
+from ui.components.auto_wrap import copy_textbox_selection, enable_auto_wrap, enable_textbox_wrap
 
 GUIDE_CARDS: List[Tuple[str, str]] = [
     (
@@ -50,11 +50,17 @@ GUIDE_CARDS: List[Tuple[str, str]] = [
         "  • 虛擬遙控列：直接點選「返回、主畫面、多工切換、音量 -、音量 +、螢幕開關」操作手機。",
     ),
     (
-        "5. 免開啟 USB 偵錯的快速無線投影法（Miracast / Smart View）",
-        "若只想快速投放手機畫面觀看、不想進入開發人員選項設定：\n"
-        "  (1) 到「安卓手機投影」最下方，按下「開啟無線投影接收」開啟 Windows「投影到此電腦」設定頁。\n"
-        "  (2) 點選開啟「無線顯示器」應用程式。\n"
-        "  (3) 從手機螢幕上方下拉快捷選單，點選「Smart View」、「螢幕投放」或「無線顯示」，選擇這台電腦即可無線投影。",
+        "5. 免開啟 USB 偵錯的替代方案（Smart View／手機連結）",
+        "不想進入開發人員選項時，可使用「安卓手機投影」最下方的兩種方式：\n"
+        "【Smart View（Miracast）】只能觀看，畫面通常為全螢幕\n"
+        "  (1) 按下「開啟無線投影接收」。若電腦尚未安裝 Windows「無線顯示器」選用功能，程式會開啟「選用功能」設定頁，搜尋「無線顯示器」並安裝後再按一次。\n"
+        "  (2) 接收視窗開啟後，從手機螢幕上方往下滑開啟快速設定，按「Smart View」、「螢幕投放」或「無線顯示」，選擇這台電腦。\n"
+        "  (3) 結束投影：在手機再按一次「Smart View」中斷連線，或關閉電腦上的接收視窗。\n"
+        "【手機連結】以一般視窗顯示，可用滑鼠操作手機（三星等支援機型）\n"
+        "  (1) 按下「開啟手機連結」，在電腦選「Android」，畫面會出現 QR 碼。\n"
+        "  (2) 在手機的快速設定按「連結至 Windows」，登入和電腦相同的 Microsoft 帳戶並掃描 QR 碼。\n"
+        "  (3) 之後在「手機連結」上方按「應用程式」，即可開啟手機畫面。\n"
+        "這兩種方式都無法使用 QPhoneMirror 的截圖、傳檔與同步錄影；Google Pixel 手機不支援 Smart View。",
     ),
     (
         "6. 蘋果 iPhone / iPad：AirPlay 無線投影步驟",
@@ -89,7 +95,7 @@ GUIDE_CARDS: List[Tuple[str, str]] = [
         "  • 不會憑空遭遠端駭客入侵：Android 具有連線授權保護，接到任何新電腦時，手機必須先解鎖並由你親手點選「允許」才能連線。\n"
         "  • 建議日常習慣（最安心）：平常不投影時可關閉「USB 偵錯」，要用 QPhoneMirror 前再開啟（3 秒即完成、免重開機，且對自己電腦的授權紀錄會保留）。\n"
         "  • 外出與公共網路守則：只在「自己的私人電腦」勾選一律允許；外出充電避免直插不明公用 USB 孔；在公共 Wi-Fi 環境請關閉「無線偵錯」。若曾授權過他人電腦，可於開發人員選項點選「撤銷 USB 偵錯授權」一鍵清除。\n"
-        "  • 免開 USB 偵錯替代方案：若只想投放手機畫面觀看、不想受金融 App 提醒干擾，可改用「安卓手機投影」最下方的「開啟無線投影接收（Miracast / Smart View）」。",
+        "  • 免開 USB 偵錯替代方案：若只想投放手機畫面觀看、不想受金融 App 提醒干擾，可改用「安卓手機投影」最下方的「開啟無線投影接收」或「開啟手機連結」（見第 5 章）。",
     ),
 ]
 
@@ -158,7 +164,7 @@ class GuideTab(ctk.CTkScrollableFrame):
                 activate_scrollbars=False,
                 height=72,
             )
-            body_box.insert("1.0", body)
+            enable_textbox_wrap(body_box, body, on_rewrap=lambda tb=body_box: self._fit_textbox_height(tb))
             self._make_selectable_readonly(body_box)
             body_box.pack(fill="x", padx=12, pady=(0, 6))
 
@@ -213,14 +219,9 @@ class GuideTab(ctk.CTkScrollableFrame):
             pass
         return "break"
 
-    def _copy_selection(self, inner: tk.Text) -> None:
-        try:
-            text = inner.get("sel.first", "sel.last")
-        except tk.TclError:
-            text = inner.get("1.0", "end-1c")
-        if text:
-            self.clipboard_clear()
-            self.clipboard_append(text)
+    @staticmethod
+    def _copy_selection(inner: tk.Text) -> None:
+        copy_textbox_selection(inner)
 
     @staticmethod
     def _fit_textbox_height(tb: ctk.CTkTextbox) -> None:

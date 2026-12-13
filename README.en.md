@@ -36,7 +36,7 @@
   - **USB to Wi-Fi**: connect once by USB, switch to wireless ADB with one click, then unplug.
   - **6-digit pairing code (Android 11+)**: pair over Wi-Fi without any cable.
 - **Toolbox and virtual remote**: full-resolution PNG screenshots, MP4 recording while mirroring (closed gracefully so the file is always complete), batch file transfer to the phone's `Download` folder over USB or Wi-Fi with automatic `.apk` installation, and virtual keys (Back / Home / Recents / Volume / Power).
-- **No-USB-debugging fallback**: one click opens Windows' built-in wireless display receiver (Miracast / Smart View).
+- **No-USB-debugging fallback**: one click opens Windows' built-in wireless display receiver (Miracast / Smart View, with help installing Wireless Display if it's missing) or Phone Link, which you can control with the mouse.
 
 ### 2. iPhone / iPad AirPlay
 - **One-click portable receiver**: downloads a 64-bit portable AirPlay receiver for Windows from an open-source project, with built-in mDNS, so Apple Bonjour or iTunes is not required. Manual `.zip` import is also supported.
@@ -140,7 +140,7 @@ QPhoneMirror/
 - **Recommended habits**:
   1. **Turn it off after use**: switch USB debugging off when you are not mirroring to avoid these warnings, and turn it back on when you use QPhoneMirror (it takes seconds, needs no restart, and your computer's authorization is kept).
   2. **Away from home**: only choose "Always allow from this computer" on **your own computer**; charge with your own charger or power bank rather than unknown public USB ports; turn off wireless debugging on public Wi-Fi. If you have authorized someone else's computer, use **Revoke USB debugging authorizations** in Developer options.
-  3. **No-USB-debugging alternative**: to simply show your screen, use **Open Wireless Display** (Miracast / Smart View) at the bottom of the Android tab.
+  3. **No-USB-debugging alternative**: to simply show your screen, use **Open Wireless Display** (Smart View, view only) or **Open Phone Link** (normal window with mouse control, Samsung and other supported phones) at the bottom of the Android tab.
 
 ### Q2: Why can't the PC find my Android phone, or why does Wi-Fi fail to connect?
 - **Not detected over USB**: make sure the cable supports data (not a charge-only cable), USB debugging is on, and you tapped "Allow" on the phone.

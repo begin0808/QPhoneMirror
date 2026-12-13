@@ -1,6 +1,6 @@
 ============================================================
 QPhoneMirror - Phone Mirroring & Screen Recorder (Portable)
-Version: V20261212-2
+Version: V20261213
 Mirror Android and iPhone to your PC, and record your screen in high quality.
 Free, no ads, no watermark. Nothing to install on the phone.
 (c) 2026 Studio0808 (https://begin0808.github.io/studio0808/)
@@ -31,6 +31,8 @@ GitHub: https://github.com/begin0808/QPhoneMirror
   (Back, Home, Recents, volume, Power).
 - No USB debugging: click "Open Wireless Display" to use Windows Miracast,
   then choose Smart View or Screen Cast on the phone. This mode is view-only.
+  On Samsung and other supported phones, "Open Phone Link" shows the phone
+  in a normal window you can control with the mouse.
 - Security tip: turn USB debugging off when you're not mirroring, choose "Always allow"
   only on your own PC, and turn off Wireless debugging on public Wi-Fi.
 

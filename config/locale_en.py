@@ -144,13 +144,12 @@ EN: dict[str, str] = {
     "音量 -": "Vol -",
     "音量 +": "Vol +",
     "螢幕開關": "Power",
-    "免開啟 USB 偵錯：Windows 無線投影通道（Miracast / Smart View）": (
-        "No USB debugging: Windows Wireless Display (Miracast / Smart View)"
+    "免開啟 USB 偵錯：Smart View 或手機連結": "No USB debugging: Smart View or Phone Link",
+    "不想開啟開發人員選項時可用。Smart View 只能觀看，通常為全螢幕；手機連結為一般視窗，可用滑鼠操作（三星等支援機型）。": (
+        "For when you'd rather not turn on developer options. Smart View is view-only and usually full screen; "
+        "Phone Link opens a normal window you can control with the mouse (Samsung and other supported phones)."
     ),
-    "若不想開啟手機開發者選項，按下右側開啟 Windows 無線投影後，直接從手機下拉選單點選無線投影或 Smart View 即可。": (
-        "Don't want to turn on developer options? Open Wireless Display, then cast from your phone's "
-        "quick settings (Smart View / Cast). View only, no remote control."
-    ),
+    "開啟手機連結": "Open Phone Link",
     "開啟無線投影接收": "Open Wireless Display",
     "正在進行免插線無線配對（{target}）...": "Pairing with {target}...",
     "無線配對發生未知錯誤。": "Unknown pairing error.",
@@ -405,11 +404,49 @@ EN: dict[str, str] = {
     "AirPlay 服務已停止，請檢視執行紀錄": "AirPlay stopped unexpectedly. See the log.",
     # ── Windows 無線投影 ──
     "此快速通道僅支援 Windows 系統。": "This option is only available on Windows.",
-    "已開啟 Windows「投影到此電腦」設定頁。\n點選裡面的「啟動『無線顯示器』應用程式」，再用手機下拉選單的 Smart View 搜尋這台電腦即可免設定投影。": (
-        'Opened Windows "Projecting to this PC" settings.\n'
-        'Click "Launch the Wireless Display app", then cast from your phone\'s quick settings (Smart View / Cast) to this PC.'
+    "這台電腦尚未安裝 Windows「無線顯示器」選用功能，已開啟「選用功能」設定頁。": (
+        "The Windows Wireless Display optional feature isn't installed. Opened Optional features."
     ),
-    "已嘗試啟動 Windows 無線顯示器接收視窗。": "Tried to open the Windows Wireless Display app.",
+    "請按「新增選用功能」旁的「檢視功能」，搜尋「無線顯示器」並安裝（需連上網路，約需數分鐘），完成後再按一次「開啟無線投影接收」。": (
+        "Click View features next to Add an optional feature, search for Wireless Display and install it "
+        "(needs internet, takes a few minutes). Then click Open Wireless Display again."
+    ),
+    "尚未安裝 Windows「無線顯示器」選用功能，已開啟「選用功能」設定頁。請搜尋「無線顯示器」並安裝，完成後再按一次「開啟無線投影接收」。": (
+        "Wireless Display isn't installed. In Optional features, search for Wireless Display, install it, "
+        "then click Open Wireless Display again."
+    ),
+    "已開啟 Windows「無線顯示器」接收視窗，這台電腦的名稱為「{name}」。": 'Opened Windows Wireless Display. This PC is named "{name}".',
+    "請在手機的快速設定按「Smart View」（或「螢幕投放」），選擇「{name}」。手機連上後，接收視窗通常會自動切換成全螢幕。": (
+        'On the phone, tap Smart View (or Screen Cast) in Quick Settings and choose "{name}". '
+        "The window usually switches to full screen once the phone connects."
+    ),
+    "若手機找不到這台電腦：確認電腦的 Wi-Fi 已開啟、關閉 VPN，並在 Windows「投影到此電腦」設定頁確認已允許投影到這台電腦。": (
+        "Phone can't find this PC? Make sure Wi-Fi is on, turn off any VPN, and check that projecting to this PC "
+        'is allowed in Windows "Projecting to this PC" settings.'
+    ),
+    "已開啟「無線顯示器」接收視窗，請在手機的快速設定按「Smart View」並選擇「{name}」。": (
+        'Wireless Display is open. On the phone, tap Smart View and choose "{name}".'
+    ),
+    "請按設定頁中的「啟動 [無線顯示器] 應用程式以投影到此電腦」，再從手機的快速設定按「Smart View」進行投影。": (
+        "Click Launch the Wireless Display app on that page, then tap Smart View on the phone."
+    ),
+    "已開啟 Windows「投影到此電腦」設定頁，請按「啟動 [無線顯示器] 應用程式以投影到此電腦」，再用手機的 Smart View 選擇這台電腦。": (
+        'Opened "Projecting to this PC". Click Launch the Wireless Display app, then choose this PC in Smart View on the phone.'
+    ),
+    "無法開啟「手機連結」：{error}": "Couldn't open Phone Link: {error}",
+    "這台電腦沒有安裝「手機連結」，已開啟 Microsoft Store 下載頁面，安裝後再按一次「開啟手機連結」。": (
+        "Phone Link isn't installed. Opened its Microsoft Store page; install it and click Open Phone Link again."
+    ),
+    "已開啟「手機連結」。": "Opened Phone Link.",
+    "第一次使用：在電腦選「Android」，再到手機的快速設定按「連結至 Windows」，登入和電腦相同的 Microsoft 帳戶並掃描電腦上的 QR 碼。": (
+        "First time: choose Android on the PC, then tap Link to Windows in the phone's Quick Settings, "
+        "sign in with the same Microsoft account and scan the QR code."
+    ),
+    "之後每次使用：在「手機連結」上方按「應用程式」，開啟手機畫面後即可用滑鼠操作手機（三星等支援機型）。": (
+        "After that: open Apps at the top of Phone Link and open the phone screen to control it with the mouse "
+        "(Samsung and other supported phones)."
+    ),
+    "已開啟「手機連結」，第一次使用請依執行紀錄的步驟和手機配對。": "Phone Link is open. The first time, follow the steps in the log to pair your phone.",
     "無法自動開啟 Windows 無線投影設定：{error}": "Couldn't open Windows wireless display settings: {error}",
     # ── 螢幕錄影分頁與引擎 ──
     "高畫質錄製整個電腦螢幕、指定程式視窗或自訂區域，支援系統聲音內錄與耳機麥克風收音。": (
@@ -585,7 +622,6 @@ EN: dict[str, str] = {
     "AirPlay 服務意外結束（狀態碼 {code}），請檢查是否已安裝 Bonjour 與 GStreamer。": "AirPlay receiver exited unexpectedly (exit code {code}). Check that Bonjour and GStreamer are installed.",
     "已停止 iPhone AirPlay 接收器。": "AirPlay receiver stopped.",
     "已開啟 Windows「投影到此電腦」設定頁。": "Opened Windows \"Projecting to this PC\" settings.",
-    "請點選設定頁中的「啟動『無線顯示器』應用程式」，再從手機下拉選單點選 Smart View 進行無線投影。": "Click \"Launch the Wireless Display app\", then choose Smart View on the phone.",
     "系統聲音": "System audio",
     "麥克風": "Microphone",
     "找不到預設系統喇叭裝置": "no default speaker found",
@@ -678,12 +714,19 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "  • Remote buttons: Back, Home, Recents, Vol -, Vol + and Power.",
     ),
     (
-        "5. Mirroring Without USB Debugging (Miracast / Smart View)",
-        "If you only want to watch the phone screen and don't want to touch Developer options:\n"
-        "  (1) Click Open Wireless Display at the bottom of the Android Mirroring tab.\n"
-        "  (2) Open the Windows Wireless Display app.\n"
-        "  (3) On the phone, open Quick Settings, tap Smart View, Screen Cast or Wireless display, and choose this PC.\n"
-        "  This mode is view-only: mouse control, screenshots and file transfer are not available.",
+        "5. Without USB Debugging (Smart View / Phone Link)",
+        "Two options at the bottom of the Android Mirroring tab:\n"
+        "Smart View (Miracast): view only, usually full screen\n"
+        "  (1) Click Open Wireless Display. If the Windows Wireless Display optional feature is missing, "
+        "Optional features opens: search for Wireless Display, install it and click the button again.\n"
+        "  (2) On the phone, open Quick Settings, tap Smart View (or Screen Cast) and choose this PC.\n"
+        "  (3) To stop, tap Smart View again and disconnect, or close the Wireless Display window.\n"
+        "Phone Link: a normal window you can control with the mouse (Samsung and other supported phones)\n"
+        "  (1) Click Open Phone Link and choose Android. A QR code appears.\n"
+        "  (2) On the phone, tap Link to Windows in Quick Settings, sign in with the same Microsoft account and scan the code.\n"
+        "  (3) After that, open the phone screen from Apps in Phone Link.\n"
+        "Screenshots, file transfer and recording while mirroring aren't available in either mode. "
+        "Pixel phones don't support Smart View.",
     ),
     (
         "6. iPhone / iPad: AirPlay Screen Mirroring",
@@ -725,6 +768,6 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "It takes seconds, and computers you approved are remembered.\n"
         "  • Choose \"Always allow\" only on your own PC. Avoid unknown public USB charging ports, turn off "
         "Wireless debugging on public Wi-Fi, and use Revoke USB debugging authorizations to clear old approvals.\n"
-        "  • Rather not turn on debugging at all? Use Open Wireless Display (Miracast / Smart View), see section 5.",
+        "  • Rather not turn on debugging at all? Use Open Wireless Display or Open Phone Link, see section 5.",
     ),
 ]

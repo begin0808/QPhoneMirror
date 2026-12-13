@@ -15,7 +15,7 @@ from config.settings import SettingsManager, resolve_captures_dir
 from config.themes import CORNER_BADGE, CORNER_BTN, CORNER_CARD, CORNER_INPUT, FONT_FAMILY
 from core.android_engine import AndroidDevice, AndroidEngine, MirrorOptions
 from core.binary_manager import BinaryManager
-from core.miracast_helper import open_windows_wireless_display
+from core.miracast_helper import open_phone_link, open_windows_wireless_display
 from ui.components.auto_wrap import enable_auto_wrap
 from ui.components.clean_option_menu import CleanOptionMenu
 
@@ -570,7 +570,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
             btn.grid(row=0, column=col_idx, sticky="ew", padx=(pad_l, pad_r))
             self._remote_buttons.append(btn)
 
-        # ── 卡片 4：免開啟 USB 偵錯快速無線通道（Miracast / Smart View） ──
+        # ── 卡片 4：免開啟 USB 偵錯的替代方案（Smart View／手機連結） ──
         self.smartview_card = ctk.CTkFrame(self, corner_radius=CORNER_CARD, border_width=2)
         self.smartview_card.pack(fill="x", padx=12, pady=(0, 8))
 
@@ -582,7 +582,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sv_title = ctk.CTkLabel(
             sv_text_box,
-            text=tr("免開啟 USB 偵錯：Windows 無線投影通道（Miracast / Smart View）"),
+            text=tr("免開啟 USB 偵錯：Smart View 或手機連結"),
             font=(FONT_FAMILY, 13, "bold"),
             anchor="w",
         )
@@ -590,24 +590,43 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
         self.sv_desc = ctk.CTkLabel(
             sv_text_box,
-            text=tr("若不想開啟手機開發者選項，按下右側開啟 Windows 無線投影後，直接從手機下拉選單點選無線投影或 Smart View 即可。"),
+            text=tr(
+                "不想開啟開發人員選項時可用。Smart View 只能觀看，通常為全螢幕；"
+                "手機連結為一般視窗，可用滑鼠操作（三星等支援機型）。"
+            ),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=530,
             justify="left",
         )
+        # 右側按鈕欄寬 152，另留 12 的間距
+        enable_auto_wrap(self.sv_desc, margin=164)
         self.sv_desc.pack(fill="x", pady=(1, 0))
 
+        sv_btn_col = ctk.CTkFrame(sv_row, fg_color="transparent")
+        sv_btn_col.pack(side="right")
+
         self.smartview_btn = ctk.CTkButton(
-            sv_row,
+            sv_btn_col,
             text=tr("開啟無線投影接收"),
             width=152,
-            height=34,
+            height=32,
             corner_radius=CORNER_BTN,
             font=(FONT_FAMILY, 12, "bold"),
             command=self._open_smart_view,
         )
-        self.smartview_btn.pack(side="right")
+        self.smartview_btn.pack(fill="x")
+
+        self.phone_link_btn = ctk.CTkButton(
+            sv_btn_col,
+            text=tr("開啟手機連結"),
+            width=152,
+            height=32,
+            corner_radius=CORNER_BTN,
+            font=(FONT_FAMILY, 12, "bold"),
+            command=self._open_phone_link,
+        )
+        self.phone_link_btn.pack(fill="x", pady=(6, 0))
 
     # ── 自動感應手機連線（背景輕量輪詢） ──
     def _on_auto_detect_toggled(self) -> None:
@@ -1134,6 +1153,10 @@ class AndroidTab(ctk.CTkScrollableFrame):
         _, msg = open_windows_wireless_display(log_cb=self.log_cb)
         self.device_status_lbl.configure(text=msg)
 
+    def _open_phone_link(self) -> None:
+        _, msg = open_phone_link(log_cb=self.log_cb)
+        self.device_status_lbl.configure(text=msg)
+
     # ── 主題即時換膚 ──
     def apply_theme(self, theme: Dict[str, Any]) -> None:
         self._theme = theme
@@ -1275,8 +1298,9 @@ class AndroidTab(ctk.CTkScrollableFrame):
                 border_color=theme["border"],
             )
 
-        self.smartview_btn.configure(
-            fg_color=theme["accent_info"],
-            hover_color=theme["accent_info_hover"],
-            text_color=theme["text_on_accent"],
-        )
+        for btn in (self.smartview_btn, self.phone_link_btn):
+            btn.configure(
+                fg_color=theme["accent_info"],
+                hover_color=theme["accent_info_hover"],
+                text_color=theme["text_on_accent"],
+            )
