@@ -178,4 +178,5 @@ QPhoneMirror 本身程式碼與打包檔**不包含任何第三方核心執行�
 
 - **工作室**：[Studio0808 智造實驗室](https://begin0808.github.io/studio0808/)
 - **Facebook**：[https://www.facebook.com/begin.li.1/](https://www.facebook.com/begin.li.1/)
+- **贊助與支持**：[請我喝杯咖啡（Buy Me a Coffee）](https://buymeacoffee.com/studio0808)
 - **問題回報與建議**：歡迎於 [GitHub Issues](https://github.com/begin0808/QPhoneMirror/issues) 留言，若遇到連線或錄影問題，請一併點選程式左下角「檢視執行紀錄 → 複製全部」附上紀錄內容以利快速協助！

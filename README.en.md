@@ -178,4 +178,5 @@ QPhoneMirror's own source code is released under the **[MIT License](LICENSE)**.
 
 - **Studio**: [Studio0808 智造實驗室](https://begin0808.github.io/studio0808/)
 - **Facebook**: [https://www.facebook.com/begin.li.1/](https://www.facebook.com/begin.li.1/)
+- **Support**: [Buy me a coffee](https://buymeacoffee.com/studio0808)
 - **Bug reports and suggestions**: please open a [GitHub Issue](https://github.com/begin0808/QPhoneMirror/issues). For connection or recording problems, click **View Log → Copy All** in the lower-left corner of the app and paste the log into your issue.
