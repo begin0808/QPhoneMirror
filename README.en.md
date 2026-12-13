@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-1B825B?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/badge/Version-V20261213-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
+[![Release](https://img.shields.io/badge/Version-V20261213--5-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 
 **QPhoneMirror** is a **free, open-source, portable (no installation)** Windows app for mirroring Android phones and iPhones/iPads to your PC and for recording your PC screen in high quality.
 
@@ -48,8 +48,9 @@
   - **A specific app window** (pick any running app or the phone mirroring window; hardware-accelerated apps record normally, except DRM-protected streaming video such as Netflix)
   - **A region selected with the mouse** (multi-monitor aware, including monitors left of or above the primary one)
 - **Two audio tracks, mixed without loss**: record **system audio** (WASAPI loopback, off by default) and/or a **microphone** narration track (headset mics supported). If a headset disconnects mid-recording, silence is filled in so the video is never cut short.
+- **Pause/resume and a floating timer**: pause and resume at any time; paused time is left out of the video, and the parts are joined losslessly into one MP4 when you stop. A floating timer in the top-right corner shows the recording time with Pause and Stop buttons, and never appears in the recorded video. The main window can minimize itself when recording starts. (The timer also appears when recording while mirroring an Android phone.)
 - **Accurate A/V sync**: the time FFmpeg captures the first frame is measured and each audio track is aligned to it automatically.
-- **Data protection**: atomic output files; if audio muxing fails, the complete video-only recording is kept. If the app is force-closed while recording, the recording (with audio) is recovered automatically the next time it starts. Custom save folders are supported.
+- **Data protection**: atomic output files; if audio muxing fails, the complete video-only recording is kept, and if paused parts can't be joined, each part is saved separately. If the app is force-closed while recording, the recording (with audio) is recovered automatically the next time it starts. Custom save folders are supported.
 - **Black-screen hint**: if a recording turns out almost completely black (e.g. DRM-protected streaming video), the app explains why after you stop recording.
 
 ### 4. Built-in guide and log window
@@ -64,6 +65,10 @@
 2. Extract it to any folder (for example `D:\Tools\QPhoneMirror`) and double-click `QPhoneMirror.exe`.
 3. The first time you use each tab, click **Download & Install** at the top to set it up automatically.
 4. To switch to the latest official core later, click **Update** in the lower-left corner and update each core individually; if a download fails, your current core is kept unchanged.
+
+> **File safety check**
+> Every release on the [Releases page](https://github.com/begin0808/QPhoneMirror/releases) lists its SHA-256 checksum and a VirusTotal scan report.
+> The latest version, V20261213-5, scanned **0 / 65** (no security vendor flagged it): [View the VirusTotal report](https://www.virustotal.com/gui/file/e30ca44d28116152e9eda1fda55fcd4a484c1dfb4fc1b5fa2cf131bedb753371)
 
 > **About the Windows Defender SmartScreen prompt**
 > This personal open-source project does not use a commercial code-signing certificate, so the first launch of `QPhoneMirror.exe` may show a blue "Windows protected your PC" prompt.

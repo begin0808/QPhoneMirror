@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-1B825B?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/badge/Version-V20261213-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
+[![Release](https://img.shields.io/badge/Version-V20261213--5-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 
 **QPhoneMirror** 是一款專為 Windows 設計的**免費、開源、免安裝**跨平台手機投影與高畫質電腦螢幕錄影工具，介面支援**繁體中文與英文**。
 
@@ -48,8 +48,9 @@
   - **指定程式視窗錄製**（直接單選運作中的程式或手機投影視窗，一般硬體加速程式也能正常錄製；Netflix 等受版權保護的串流影片除外）
   - **滑鼠框選錄影區域**（支援多螢幕負座標拖曳框選）
 - **雙軌聲音無損混音**：可獨立開關「錄製電腦系統聲音（WASAPI 內錄，預設關閉）」與「錄製麥克風旁白（支援耳機麥克風）」，錄影中途若耳機斷線會自動補靜音，絕不截斷影片。
+- **暫停／繼續與浮動計時視窗**：錄影中可隨時暫停、繼續，暫停期間不會錄進影片，停止後自動無損接合為單一 MP4。螢幕右上角的浮動計時視窗會顯示錄影時間並提供暫停與停止按鈕，而且不會出現在錄出的影片中；開始錄影時可自動縮小主視窗（安卓投影同步錄影時也會顯示計時視窗）。
 - **音畫精準同步**：實際量測 FFmpeg 擷取第一個畫面的時間，自動校正聲音與畫面的起點差。
-- **資料保護機制**：原子封裝輸出、混流失敗自動保留完整純畫面影片；程式意外被強制結束時，下次啟動會自動救回錄影（含聲音），並支援自訂儲存資料夾。
+- **資料保護機制**：原子封裝輸出、混流失敗自動保留完整純畫面影片，暫停後的各段若無法接合會分段保存；程式意外被強制結束時，下次啟動會自動救回錄影（含聲音），並支援自訂儲存資料夾。
 - **黑畫面提示**：錄到幾乎全黑的畫面（例如受版權保護的串流影片）時，停止錄影後會主動說明原因。
 
 ### 4. 內建完整操作說明與獨立執行紀錄視窗
@@ -64,6 +65,10 @@
 2. 解壓縮至任意資料夾（例如 `D:\Tools\QPhoneMirror`），點兩下 `QPhoneMirror.exe` 即可使用。
 3. 首次使用各分頁時，點選畫面上方的 **「一鍵下載並安裝核心」** 即可自動完成環境設定。
 4. 日後想換成官方最新版核心時，按下左下角 **「更新核心」** 即可個別重新下載；下載失敗時原本的核心保持不變。
+
+> **檔案安全檢查**
+> 每個版本的 [Releases 頁面](https://github.com/begin0808/QPhoneMirror/releases)都附有 SHA-256 校驗碼與 VirusTotal 掃描報告連結。
+> 最新版 V20261213-5 的掃描結果為 **0 / 65**（沒有任何防毒引擎判定有問題）：[檢視 VirusTotal 報告](https://www.virustotal.com/gui/file/e30ca44d28116152e9eda1fda55fcd4a484c1dfb4fc1b5fa2cf131bedb753371)
 
 > **關於 Windows Defender SmartScreen 提示**
 > 由於個人開源專案未購買商業程式碼簽章憑證，首次執行 `QPhoneMirror.exe` 時 Windows 可能會顯示「Windows 已保護您的電腦」藍色提示。
