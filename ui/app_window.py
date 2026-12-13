@@ -218,7 +218,7 @@ class QPhoneMirrorApp(ctk.CTk):
             self.sidebar,
             text=APP_NAME,
             font=(FONT_FAMILY, 20, "bold"),
-            anchor="w",
+            anchor="center",
         )
         self.brand_title.pack(fill="x", padx=16, pady=(10, 6))
 

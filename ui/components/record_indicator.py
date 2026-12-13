@@ -24,6 +24,24 @@ from config.themes import FONT_FAMILY
 WDA_EXCLUDEFROMCAPTURE = 0x11
 TIME_FONT_FAMILY = "Consolas"
 
+# 固定深色外觀：不論主題或桌面背景都清楚可見（白字對比皆在 4.5 以上）
+HUD = {
+    "bg": "#23252F",
+    "border": "#454959",
+    "text": "#FFFFFF",
+    "text_dim": "#C5C9D6",
+    "recording": "#FF6B7A",
+    "saving": "#FFC061",
+    "done": "#5FD993",
+    "failed": "#FF6B7A",
+    "stop": "#C73446",
+    "stop_hover": "#A92A3A",
+    "folder": "#2F6BCB",
+    "folder_hover": "#2559AD",
+    "close": "#3A3E4D",
+    "close_hover": "#4C5163",
+}
+
 STATE_HIDDEN = "hidden"
 STATE_RECORDING = "recording"
 STATE_SAVING = "saving"
@@ -147,9 +165,8 @@ class RecordingIndicator:
         self._placed = False
 
     def apply_theme(self, theme: Dict[str, Any]) -> None:
+        """計時視窗固定使用深色外觀；保留此介面供分頁換膚時呼叫。"""
         self._theme = theme
-        if self._win is not None:
-            self._apply_colors()
 
     # ── 視窗建構 ──
     def _ensure_window(self) -> None:
@@ -213,8 +230,7 @@ class RecordingIndicator:
             widget.bind("<ButtonPress-1>", self._drag_start, add="+")
             widget.bind("<B1-Motion>", self._drag_move, add="+")
 
-        if self._theme:
-            self._apply_colors()
+        self._apply_colors()
         win.deiconify()
         win.update_idletasks()
         self._exclude_from_capture()
@@ -229,41 +245,31 @@ class RecordingIndicator:
             pass
 
     def _apply_colors(self) -> None:
-        theme = self._theme
-        if not theme or self._win is None:
+        if self._win is None:
             return
-        key = _shift_color(theme["bg_card"])
+        key = _shift_color(HUD["bg"])
         try:
             self._win.configure(fg_color=key)
             self._win.attributes("-transparentcolor", key)
         except Exception:
             pass
-        self.pill.configure(fg_color=theme["bg_card"], border_color=theme["border"], bg_color=key)
-        self.source_lbl.configure(text_color=theme["text_secondary"])
-        self.time_lbl.configure(text_color=theme["text_primary"])
+        self.pill.configure(fg_color=HUD["bg"], border_color=HUD["border"], bg_color=key)
+        self.source_lbl.configure(text_color=HUD["text_dim"])
+        self.time_lbl.configure(text_color=HUD["text"])
         self.stop_btn.configure(
-            fg_color=theme["accent_secondary"],
-            hover_color=theme["accent_secondary_hover"],
-            text_color=theme["text_on_accent"],
-            text_color_disabled=theme["text_on_accent"],
+            fg_color=HUD["stop"],
+            hover_color=HUD["stop_hover"],
+            text_color=HUD["text"],
+            text_color_disabled=HUD["text_dim"],
         )
-        self.folder_btn.configure(
-            fg_color=theme["accent_info"],
-            hover_color=theme["accent_info_hover"],
-            text_color=theme["text_on_accent"],
-        )
-        self.close_btn.configure(
-            fg_color=theme["bg_badge"],
-            hover_color=theme["border"],
-            text_color=theme["text_primary"],
-        )
+        self.folder_btn.configure(fg_color=HUD["folder"], hover_color=HUD["folder_hover"], text_color=HUD["text"])
+        self.close_btn.configure(fg_color=HUD["close"], hover_color=HUD["close_hover"], text_color=HUD["text"])
         self._render()
 
     # ── 畫面更新 ──
     def _render(self) -> None:
         if self._win is None:
             return
-        theme = self._theme or {}
         state = self._state
         status_text = {
             STATE_RECORDING: tr("錄影中"),
@@ -273,18 +279,10 @@ class RecordingIndicator:
         }.get(state, "")
         if state in (STATE_DONE, STATE_FAILED) and self._status_override:
             status_text = self._status_override
-        dot_color = {
-            STATE_RECORDING: theme.get("status_err", "#C2354B") if self._blink_on else theme.get("bg_card", "#FFFFFF"),
-            STATE_SAVING: theme.get("status_warn", "#A85C0B"),
-            STATE_DONE: theme.get("status_ok", "#1E7E4E"),
-            STATE_FAILED: theme.get("status_err", "#C2354B"),
-        }.get(state, theme.get("text_secondary", "#646985"))
-        status_color = {
-            STATE_RECORDING: theme.get("status_err", "#C2354B"),
-            STATE_SAVING: theme.get("status_warn", "#A85C0B"),
-            STATE_DONE: theme.get("status_ok", "#1E7E4E"),
-            STATE_FAILED: theme.get("status_err", "#C2354B"),
-        }.get(state, theme.get("text_primary", "#3D405B"))
+        status_color = HUD.get(state, HUD["text"])
+        dot_color = status_color
+        if state == STATE_RECORDING and not self._blink_on:
+            dot_color = HUD["bg"]
         self.dot.configure(text_color=dot_color)
         self.status_lbl.configure(text=status_text, text_color=status_color)
         self.time_lbl.configure(text=self.elapsed_text())
@@ -292,7 +290,12 @@ class RecordingIndicator:
         for btn in (self.stop_btn, self.folder_btn, self.close_btn):
             btn.pack_forget()
         if state in (STATE_RECORDING, STATE_SAVING):
-            self.stop_btn.configure(state="normal" if state == STATE_RECORDING else "disabled")
+            recording = state == STATE_RECORDING
+            # 儲存中改為灰底，停用狀態的文字仍保持足夠對比
+            self.stop_btn.configure(
+                state="normal" if recording else "disabled",
+                fg_color=HUD["stop"] if recording else HUD["close"],
+            )
             self.stop_btn.pack(side="left")
         else:
             if state == STATE_DONE:
@@ -348,10 +351,7 @@ class RecordingIndicator:
         self._blink_on = int(time.monotonic() * 2) % 2 == 0
         try:
             self.time_lbl.configure(text=self.elapsed_text())
-            theme = self._theme or {}
-            self.dot.configure(
-                text_color=theme.get("status_err", "#C2354B") if self._blink_on else theme.get("bg_card", "#FFFFFF")
-            )
+            self.dot.configure(text_color=HUD["recording"] if self._blink_on else HUD["bg"])
         except Exception:
             return
         if self._on_tick:

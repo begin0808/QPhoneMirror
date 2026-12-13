@@ -203,6 +203,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
         self._record_start_ts: float = 0.0
         self._active_target_hwnd: int = 0
         self._finalizing = False
+        self._starting = False
         self.record_indicator = RecordingIndicator(
             self,
             source_label=tr("螢幕錄影"),
@@ -526,7 +527,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
             font=(FONT_FAMILY, 12),
             command=self._save_options,
         )
-        if self.settings.get("recorder_minimize_on_start", False):
+        if self.settings.get("recorder_auto_minimize", True):
             self.sw_minimize.select()
         self.sw_minimize.grid(row=0, column=1, sticky="w", pady=2)
 
@@ -825,7 +826,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
                 "recorder_mic_enabled": bool(self.sw_mic.get()),
                 "recorder_mic_device": mic_val,
                 "recorder_system_audio": bool(self.sw_sys_audio.get()),
-                "recorder_minimize_on_start": bool(self.sw_minimize.get()),
+                "recorder_auto_minimize": bool(self.sw_minimize.get()),
             }
         )
 
@@ -882,6 +883,20 @@ class RecorderTab(ctk.CTkScrollableFrame):
             self.status_lbl.configure(text=tr("已開啟麥克風旁白，但尚未偵測到可用麥克風；請按下「重新掃描麥克風」。"))
             return
 
+        if self._starting:
+            return
+        if bool(self.sw_minimize.get()):
+            # 先縮小主視窗並等待縮小動畫結束，再啟動錄影，影片開頭才不會錄到本程式
+            self._starting = True
+            self._refresh_action_buttons()
+            self.on_minimize_app()
+            self._safe_after(450, lambda: self._begin_recording(opts, minimized=True))
+        else:
+            self._begin_recording(opts, minimized=False)
+
+    def _begin_recording(self, opts, minimized: bool) -> None:
+        self._starting = False
+
         def _on_exit(code: int, saved_path) -> None:
             def _ui_done() -> None:
                 self._stop_timer()
@@ -904,8 +919,11 @@ class RecorderTab(ctk.CTkScrollableFrame):
             self.record_indicator.start()
             self._refresh_action_buttons()
             self._tick_timer()
-            if bool(self.sw_minimize.get()):
-                self._safe_after(350, self.on_minimize_app)
+        else:
+            self._refresh_action_buttons()
+            if minimized:
+                # 啟動失敗時把主視窗叫回來，讓使用者看到原因
+                self.on_restore_app()
 
     def _stop_recording(self) -> None:
         if not self.engine.is_recording():
@@ -949,7 +967,9 @@ class RecorderTab(ctk.CTkScrollableFrame):
             busy = self.engine.is_busy()
         except Exception:
             return
-        if self._finalizing or (busy and not recording):
+        if self._starting:
+            start_text, stop_text = tr("準備錄影..."), tr("停止並儲存 MP4")
+        elif self._finalizing or (busy and not recording):
             start_text, stop_text = tr("儲存合成中..."), tr("儲存合成中...")
         elif recording:
             start_text = tr("錄影進行中...")
@@ -957,7 +977,7 @@ class RecorderTab(ctk.CTkScrollableFrame):
         else:
             start_text, stop_text = tr("開始電腦螢幕錄影"), tr("停止並儲存 MP4")
         theme = self._theme
-        self._style_action_button(self.start_btn, not busy, start_text, theme["accent_primary"], theme["accent_primary_hover"])
+        self._style_action_button(self.start_btn, not busy and not self._starting, start_text, theme["accent_primary"], theme["accent_primary_hover"])
         self._style_action_button(
             self.stop_btn, recording and not self._finalizing, stop_text, theme["accent_secondary"], theme["accent_secondary_hover"]
         )

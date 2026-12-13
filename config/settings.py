@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 APP_NAME = "QPhoneMirror"
-APP_VERSION = "V20261213-2"
+APP_VERSION = "V20261213-3"
 COPYRIGHT_YEAR = "2026"
 STUDIO_NAME = "Studio0808 智造實驗室"
 STUDIO_URL = "https://begin0808.github.io/studio0808/"
@@ -168,7 +168,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "recorder_mic_enabled": False,
     "recorder_mic_device": "",
     "recorder_system_audio": False,
-    "recorder_minimize_on_start": False,
+    # 有浮動計時視窗可停止錄影，預設開始錄影前先縮小主視窗，避免錄到本程式
+    "recorder_auto_minimize": True,
 }
 
 
