@@ -166,6 +166,7 @@ EN: dict[str, str] = {
     "停止投影（{time}）": "Stop ({time})",
     "停止並儲存 MP4（{time}）": "Stop & Save ({time})",
     "準備錄影...": "Starting...",
+    "QPhoneMirror 錄影計時": "QPhoneMirror Recording Timer",
     "開啟無線投影接收": "Open Wireless Display",
     "正在進行免插線無線配對（{target}）...": "Pairing with {target}...",
     "無線配對發生未知錯誤。": "Unknown pairing error.",

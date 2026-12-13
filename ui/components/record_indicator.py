@@ -22,6 +22,9 @@ from config.themes import FONT_FAMILY
 
 # Windows 10 2004 起支援：視窗不會出現在任何螢幕擷取結果中
 WDA_EXCLUDEFROMCAPTURE = 0x11
+GWL_EXSTYLE = -20
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_APPWINDOW = 0x00040000
 TIME_FONT_FAMILY = "Consolas"
 
 # 固定深色外觀：不論主題或桌面背景都清楚可見（白字對比皆在 4.5 以上）
@@ -180,6 +183,7 @@ class RecordingIndicator:
                 pass
         win = ctk.CTkToplevel(self._master)
         win.withdraw()
+        win.title(tr("QPhoneMirror 錄影計時"))
         win.overrideredirect(True)
         win.attributes("-topmost", True)
         self._win = win
@@ -231,9 +235,23 @@ class RecordingIndicator:
             widget.bind("<B1-Motion>", self._drag_move, add="+")
 
         self._apply_colors()
+        win.update_idletasks()
+        self._hide_from_taskbar()
         win.deiconify()
         win.update_idletasks()
         self._exclude_from_capture()
+
+    def _hide_from_taskbar(self) -> None:
+        """設為工具視窗：不出現在工作列與 Alt+Tab（視窗本身永遠在最上層，不需要工作列項目）。"""
+        if sys.platform != "win32" or self._win is None:
+            return
+        try:
+            user32 = ctypes.windll.user32
+            hwnd = wintypes.HWND(int(self._win.wm_frame(), 16))
+            style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+            user32.SetWindowLongW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
+        except Exception:
+            pass
 
     def _exclude_from_capture(self) -> None:
         if sys.platform != "win32" or self._win is None:
