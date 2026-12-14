@@ -661,13 +661,19 @@ class QPhoneMirrorApp(ctk.CTk):
             else:
                 for line in result.get("log", []) or []:
                     self.log_manager.append(f"[Update] {line}")
+                reasons = {
+                    "locked": tr("有程式檔案正被其他程式使用（例如防毒軟體正在掃描，或還有另一個 QPhoneMirror 視窗開著）。"),
+                    "old_running": tr("舊版程式沒有在時間內關閉。"),
+                    "disk_full": tr("磁碟空間不足。"),
+                }
+                reason = reasons.get(str(result.get("code", "")), tr("替換程式檔案時發生錯誤（詳細內容已寫入執行紀錄）。"))
                 messagebox.showwarning(
                     APP_NAME,
                     tr(
                         "更新到 {new} 沒有完成，程式已還原為 {old}，可以照常使用。\n原因：{error}\n可以稍後再試一次，或到下載頁手動下載新版。",
                         new=to_ver,
                         old=APP_VERSION,
-                        error=result.get("error", ""),
+                        error=reason,
                     ),
                     parent=self,
                 )

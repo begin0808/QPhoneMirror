@@ -180,26 +180,48 @@ def _launch(exe: Path, log: _Logger) -> None:
         log(f"failed to start {exe}: {exc}")
 
 
+class OldProcessStillRunning(RuntimeError):
+    pass
+
+
+def classify_error(exc: BaseException) -> str:
+    """把例外歸類成簡單代碼，由重新開啟的程式顯示對應語言的白話說明。"""
+    seen = set()
+    cur: Optional[BaseException] = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, OldProcessStillRunning):
+            return "old_running"
+        if isinstance(cur, PermissionError) or getattr(cur, "winerror", None) in (5, 32, 33):
+            return "locked"
+        if getattr(cur, "winerror", None) == 112 or getattr(cur, "errno", None) == 28:
+            return "disk_full"
+        cur = cur.__cause__ or cur.__context__
+    return "failed"
+
+
 def apply_update(src_root: Path, target_dir: Path, wait_pid: int, from_version: str, to_version: str) -> bool:
     """執行替換並重新開啟程式；回傳是否成功。"""
     update_dir = target_dir / UPDATE_DIR_NAME
     log = _Logger(update_dir / "update.log")
     log(f"update {from_version} -> {to_version}: {src_root} => {target_dir}")
-    ok, error = False, ""
+    ok, error, code = False, "", ""
     try:
         if not _wait_pid_exit(wait_pid, log):
-            raise RuntimeError("the previous QPhoneMirror did not close")
+            raise OldProcessStillRunning("the previous QPhoneMirror did not close")
         replace_program_files(src_root, target_dir, log)
         ok = True
     except Exception as exc:
         error = str(exc)
-        log(f"update failed: {error}")
+        code = classify_error(exc)
+        log(f"update failed ({code}): {error}")
 
     result = {
         "ok": ok,
         "from": from_version,
         "to": to_version,
         "error": error,
+        "code": code,
         "log": log.lines[-30:],
         "time": time.time(),
     }

@@ -817,6 +817,10 @@ EN: dict[str, str] = {
     "檢查更新失敗：{error}": "Update check failed: {error}",
     "一鍵更新未完成：{error}": "Update didn't finish: {error}",
     "更新失敗，原本的程式沒有變動。": "The update failed. Nothing was changed.",
+    "有程式檔案正被其他程式使用（例如防毒軟體正在掃描，或還有另一個 QPhoneMirror 視窗開著）。": "Some program files were in use by another program (for example, antivirus software was scanning them, or another QPhoneMirror window was still open).",
+    "舊版程式沒有在時間內關閉。": "The previous version didn't close in time.",
+    "磁碟空間不足。": "Not enough disk space.",
+    "替換程式檔案時發生錯誤（詳細內容已寫入執行紀錄）。": "An error occurred while replacing the program files (details are in the log).",
 }
 
 
