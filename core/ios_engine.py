@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 import webbrowser
-from typing import Callable, Optional, Set
+from typing import Any, Callable, Optional, Set
 
 import psutil
 
@@ -138,25 +138,42 @@ class IOSEngine:
 
     def __init__(self, binary_manager: BinaryManager) -> None:
         self.binary_manager = binary_manager
-        self._proc: Optional[subprocess.Popen] = None
+        # subprocess.Popen（自己啟動的核心）或 psutil.Process（接手的核心：已在執行或自行重新啟動）
+        self._proc: Optional[Any] = None
         self._lock = threading.Lock()
         self._stopped_pids: Set[int] = set()
 
+    @staticmethod
+    def _proc_alive(proc: Any) -> bool:
+        if proc is None:
+            return False
+        if isinstance(proc, subprocess.Popen):
+            return proc.poll() is None
+        try:
+            return proc.is_running() and proc.status() != psutil.STATUS_ZOMBIE
+        except psutil.Error:
+            return False
+
     def is_running(self) -> bool:
         with self._lock:
-            return self._proc is not None and self._proc.poll() is None
+            return self._proc_alive(self._proc)
 
     @staticmethod
-    def _is_exe_already_running(exe_name: str) -> bool:
+    def _find_exe_process(exe_name: str, exclude_pid: Optional[int] = None) -> Optional[psutil.Process]:
+        """找出名稱相同的執行中程序（例如系統匣裡的 uxplay-windows.exe）。"""
         low = exe_name.lower()
         try:
-            for proc in psutil.process_iter(["name"]):
+            for proc in psutil.process_iter(["name", "pid"]):
                 name = (proc.info.get("name") or "").lower()
-                if name == low:
-                    return True
+                if name == low and proc.info.get("pid") != exclude_pid:
+                    return proc
         except Exception:
             pass
-        return False
+        return None
+
+    @classmethod
+    def _is_exe_already_running(cls, exe_name: str) -> bool:
+        return cls._find_exe_process(exe_name) is not None
 
     def start_airplay(
         self,
@@ -193,7 +210,17 @@ class IOSEngine:
 
         # 攜帶版 GUI 核心（uxplay-windows.exe，常駐於系統匣；廣播需要 Windows 的 Bonjour 服務）
         if mode == "gui":
-            if self._is_exe_already_running(uxplay.name):
+            existing = self._find_exe_process(uxplay.name)
+            if existing is not None:
+                # 接手已在執行的核心（例如上次安裝 Bonjour 後自行重新啟動的），讓「停止接收」也能關閉它
+                with self._lock:
+                    self._proc = existing
+                    self._stopped_pids.discard(existing.pid)
+                threading.Thread(
+                    target=self._watch_gui_process,
+                    args=(existing, time.monotonic() - 60, uxplay.name, log_cb, on_status),
+                    daemon=True,
+                ).start()
                 msg = tr("偵測到 {name} 已在系統中執行（請檢查右下角系統匣或工作列）。", name=uxplay.name)
                 self._log(log_cb, msg)
                 self._emit_status(on_status, "waiting", msg)
@@ -224,7 +251,7 @@ class IOSEngine:
 
             watcher = threading.Thread(
                 target=self._watch_gui_process,
-                args=(proc, started_at, log_cb, on_status),
+                args=(proc, started_at, uxplay.name, log_cb, on_status),
                 daemon=True,
             )
             watcher.start()
@@ -282,25 +309,53 @@ class IOSEngine:
         watcher.start()
         return True, tr("AirPlay 接收器已啟動！請在 iPhone 上選擇「{name}」即可開始投影。", name=safe_name)
 
+    def _wait_for_successor(self, exe_name: str, old_pid: int, timeout: float = 8.0) -> Optional[psutil.Process]:
+        """uxplay-windows 安裝完 Bonjour 服務後會自行重新啟動：短暫等待新的核心程序出現。"""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            found = self._find_exe_process(exe_name, exclude_pid=old_pid)
+            if found is not None:
+                return found
+            time.sleep(0.3)
+        return None
+
     def _watch_gui_process(
         self,
-        proc: subprocess.Popen,
+        proc: Any,
         started_at: float,
+        exe_name: str,
         log_cb: LogCallback,
         on_status: StatusCallback,
     ) -> None:
-        code = proc.wait()
-        elapsed = time.monotonic() - started_at
-        with self._lock:
-            is_current = self._proc is proc
-            if is_current:
-                self._proc = None
-            self._stopped_pids.discard(proc.pid)
-        if not is_current:
-            return  # 由「停止接收」主動關閉，狀態由 stop_airplay 與分頁處理
+        while True:
+            try:
+                code = proc.wait()
+            except psutil.Error:
+                code = None
+            if code is None:
+                code = "-"  # 接手的程序（非本程式啟動）無法取得結束碼
+            elapsed = time.monotonic() - started_at
+            with self._lock:
+                if self._proc is not proc:
+                    self._stopped_pids.discard(proc.pid)
+                    return  # 由「停止接收」主動關閉，狀態由 stop_airplay 與分頁處理
+
+            state, status = bonjour_service_state()
+            successor = self._wait_for_successor(exe_name, proc.pid) if state == "running" else None
+            with self._lock:
+                if self._proc is not proc:
+                    self._stopped_pids.discard(proc.pid)
+                    return
+                self._stopped_pids.discard(proc.pid)
+                self._proc = successor
+            if successor is None:
+                break
+            # 核心自行重新啟動（例如剛裝好 Bonjour 服務）：接手新的程序並繼續追蹤
+            self._log(log_cb, tr("Bonjour 服務已就緒，AirPlay 核心已自動重新啟動，正在右下角系統匣等待 iPhone / iPad 連線。"))
+            self._emit_status(on_status, "waiting", tr("AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。"))
+            proc, started_at = successor, time.monotonic()
 
         # 核心自行結束：依 Bonjour 服務狀態與執行時間判斷原因，讓使用者知道下一步該怎麼做
-        state, status = bonjour_service_state()
         if state == "missing":
             self._log(
                 log_cb,
@@ -378,7 +433,7 @@ class IOSEngine:
             return
 
         try:
-            if proc.poll() is None:
+            if self._proc_alive(proc):
                 parent = psutil.Process(proc.pid)
                 for child in parent.children(recursive=True):
                     try:

@@ -465,6 +465,10 @@ EN: dict[str, str] = {
         "The AirPlay core exited {sec} seconds after starting (exit code {code}). Antivirus software may have blocked it, "
         "or the core files may be incomplete. Click Update in the lower-left corner to download the AirPlay core again."
     ),
+    "Bonjour 服務已就緒，AirPlay 核心已自動重新啟動，正在右下角系統匣等待 iPhone / iPad 連線。": (
+        "The Bonjour service is ready. The AirPlay core restarted itself and is waiting in the system tray for your "
+        "iPhone or iPad."
+    ),
     "AirPlay 核心啟動後很快就結束了，請按左下角「檢視執行紀錄」查看原因。": (
         "The AirPlay core closed right after starting. Click View Log in the lower-left corner for details."
     ),
