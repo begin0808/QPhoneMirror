@@ -342,8 +342,9 @@ EN: dict[str, str] = {
     "正在向 GitHub 查詢最新版 Windows AirPlay 核心...": "Checking GitHub for the latest AirPlay core...",
     "正在解壓縮 AirPlay 核心檔案至 bin/uxplay/ ...": "Extracting the AirPlay core to bin/uxplay/...",
     "AirPlay 核心 ({version}) 安裝完成！": "AirPlay core {version} installed.",
-    "蘋果 AirPlay 核心 ({version}) 已自動安裝完成（內建 mDNS，免額外安裝 Bonjour）。": (
-        "AirPlay core {version} installed (built-in mDNS, no Bonjour needed)."
+    "蘋果 AirPlay 核心 ({version}) 已自動安裝完成。第一次開啟接收器時，若電腦沒有 Bonjour 服務會詢問是否安裝（需要系統管理員權限，只需一次）。": (
+        "AirPlay core {version} installed. The first time you start the receiver, it offers to install the Bonjour "
+        "service if this PC doesn't have it (administrator rights needed, one time only)."
     ),
     "解壓縮完成但未在資料夾中找到 UxPlay 執行檔，請檢視 bin/uxplay/。": (
         "Extracted, but no UxPlay executable was found. Check bin/uxplay/."
@@ -370,16 +371,23 @@ EN: dict[str, str] = {
         "in Control Center to share screen and audio."
     ),
     "首次使用：尚未安裝蘋果 AirPlay 投影核心（UxPlay）": "Setup: AirPlay core (UxPlay) not installed",
-    "按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay（內建 mDNS 廣播服務，免額外安裝 Bonjour）。": (
-        "Downloads the portable Windows core to bin/uxplay. Includes mDNS, so Bonjour isn't required."
+    "按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay；第一次開啟接收器時，若電腦沒有 Bonjour 服務會詢問是否安裝（需要系統管理員權限，只需一次）。": (
+        "Downloads the portable Windows core to bin/uxplay. The first time you start the receiver, it offers to install "
+        "the Bonjour service if this PC doesn't have it (administrator rights needed, one time only)."
     ),
     "手動匯入 .zip": "Import .zip",
     "連線環境檢查（請確認 iPhone / iPad 與電腦連接同一個 Wi-Fi）": "Network check (iPhone/iPad and PC must be on the same Wi-Fi)",
     "電腦目前區域網路 IP：偵測中...": "PC local IP: detecting...",
     "電腦目前區域網路 IP：{ip}": "PC local IP: {ip}",
     "廣播服務狀態：檢查中...": "Discovery: checking...",
-    "廣播服務：已安裝攜帶版 AirPlay 核心（內建 mDNS，免額外安裝 Bonjour）": (
-        "Discovery: built-in mDNS (portable core, Bonjour not required)"
+    "Bonjour 服務：已安裝並執行中": "Bonjour service: installed and running",
+    "Bonjour 服務：尚未安裝（第一次開啟接收器時會詢問是否安裝，需要系統管理員權限，只需一次）": (
+        "Bonjour service: not installed (you'll be asked to install it the first time you start the receiver; "
+        "administrator rights needed, one time only)"
+    ),
+    "Bonjour 服務：已安裝，但目前狀態為「{status}」": "Bonjour service: installed but {status}",
+    "Bonjour 服務：無法確認狀態": (
+        "Bonjour service: status unknown"
     ),
     "Bonjour 狀態：{status}": "Bonjour: {status}",
     "Bonjour 說明": "About Bonjour",
@@ -392,8 +400,9 @@ EN: dict[str, str] = {
     "解析度：": "Resolution:",
     "更新率：": "Frame rate:",
     "同步聲音至電腦": "Play audio on PC",
-    "提示：目前使用一鍵下載攜帶版核心，裝置名稱與畫質設定請於啟動後的 UxPlay 視窗內調整。": (
-        "Note: the portable core ignores these settings. Change the name and quality in the UxPlay window after it starts."
+    "提示：目前使用一鍵下載攜帶版核心，啟動後會常駐在右下角系統匣；裝置名稱與畫質等設定請在系統匣的 uxplay-windows 圖示按右鍵調整。": (
+        "Note: the portable core ignores these settings. After it starts, it runs in the system tray; right-click the "
+        "uxplay-windows tray icon to change the name, quality and other settings."
     ),
     "開啟 AirPlay 接收服務": "Start AirPlay Receiver",
     "停止接收": "Stop",
@@ -426,8 +435,38 @@ EN: dict[str, str] = {
     ),
     "偵測到 {name} 已在系統中執行（請檢查右下角系統匣或工作列）。": "{name} is already running (check the system tray or taskbar).",
     "啟動 AirPlay 接收器失敗：{error}": "Failed to start the AirPlay receiver: {error}",
-    "AirPlay 接收器已啟動（內建 mDNS，免安裝 Bonjour）！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」連線。": (
-        "AirPlay receiver started (built-in mDNS). On your iPhone or iPad, open Control Center and tap Screen Mirroring."
+    "這台電腦尚未安裝 Bonjour 服務：AirPlay 核心會跳出「Bonjour Service Required」視窗詢問是否安裝，請按 Yes，並在「使用者帳戶控制」視窗按「是」（需要系統管理員權限，只需安裝一次）。": (
+        "This PC doesn't have the Bonjour service yet. The AirPlay core will show a \"Bonjour Service Required\" window: "
+        "click Yes, then click Yes in User Account Control (administrator rights needed, one time only)."
+    ),
+    "AirPlay 接收器啟動中：第一次使用會跳出「Bonjour Service Required」視窗，請按 Yes，並在「使用者帳戶控制」視窗按「是」（需要系統管理員權限，只需一次）。完成後從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。": (
+        "Starting the AirPlay receiver. The first time, a \"Bonjour Service Required\" window appears: click Yes, then click "
+        "Yes in User Account Control (administrator rights needed, one time only). Then open Control Center on your "
+        "iPhone or iPad, tap Screen Mirroring and choose this PC."
+    ),
+    "AirPlay 核心已關閉（狀態碼 {code}）：這台電腦沒有安裝 Bonjour 服務。AirPlay 核心第一次啟動時需要安裝 Bonjour 服務（需要系統管理員權限），若在詢問視窗按了 No、在「使用者帳戶控制」視窗按了「否」，或沒有系統管理員權限，核心就會自動關閉。": (
+        "The AirPlay core closed (exit code {code}) because this PC doesn't have the Bonjour service. The core installs it "
+        "the first time it starts (administrator rights needed). If you click No, decline User Account Control, or don't "
+        "have administrator rights, the core closes."
+    ),
+    "AirPlay 核心已關閉：Bonjour 服務沒有安裝成功（需要系統管理員權限）。請再按一次「開啟 AirPlay 接收服務」，在詢問視窗按 Yes，並在「使用者帳戶控制」視窗按「是」；學校或公司電腦請找資訊人員協助安裝一次。": (
+        "The AirPlay core closed: the Bonjour service wasn't installed (administrator rights needed). Click Start AirPlay "
+        "Receiver again, click Yes when asked, then Yes in User Account Control. On school or work PCs, ask your IT staff "
+        "to install it once."
+    ),
+    "AirPlay 核心已關閉（狀態碼 {code}）：Bonjour 服務已安裝，但目前狀態為「{status}」。": (
+        "The AirPlay core closed (exit code {code}). The Bonjour service is installed but {status}."
+    ),
+    "AirPlay 核心已關閉：Bonjour 服務沒有在執行（目前狀態：{status}）。請重新啟動電腦，或到 Windows「服務」啟動 Bonjour Service 後再試一次。": (
+        "The AirPlay core closed: the Bonjour service isn't running (status: {status}). Restart the PC, or start "
+        "Bonjour Service in Windows Services, then try again."
+    ),
+    "AirPlay 核心啟動後 {sec} 秒就結束了（狀態碼 {code}）。可能被防毒軟體攔截或核心檔案不完整，可按左下角「更新核心」重新下載 AirPlay 核心後再試。": (
+        "The AirPlay core exited {sec} seconds after starting (exit code {code}). Antivirus software may have blocked it, "
+        "or the core files may be incomplete. Click Update in the lower-left corner to download the AirPlay core again."
+    ),
+    "AirPlay 核心啟動後很快就結束了，請按左下角「檢視執行紀錄」查看原因。": (
+        "The AirPlay core closed right after starting. Click View Log in the lower-left corner for details."
     ),
     "AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。": (
         "AirPlay receiver started. Open Control Center, tap Screen Mirroring and choose this PC."
@@ -713,7 +752,8 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "QPhoneMirror uses three open-source cores. Click Download & Install once for each; after that, "
         "everything works offline.\n"
         "  • Android (Scrcpy + ADB): mirroring, mouse and keyboard control, screenshots and file transfer.\n"
-        "  • AirPlay (UxPlay portable): includes its own mDNS service, so Bonjour is not needed.\n"
+        "  • AirPlay (UxPlay portable): the first time you start the receiver, it offers to install the Bonjour service "
+        "if this PC doesn't have it (administrator rights needed, one time only).\n"
         "  • Recorder (FFmpeg): screen recording and audio mixing.\n"
         "  • To get newer versions later, click Update in the lower-left corner. If a download fails, "
         "the current core is kept.\n"
@@ -772,9 +812,13 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "No settings to change and nothing to install on the iPhone or iPad.\n"
         "  (1) Connect the iPhone or iPad and the PC to the same Wi-Fi network.\n"
         "  (2) On the iPhone AirPlay tab, click Download & Install the first time.\n"
-        "  (3) Click Start AirPlay Receiver.\n"
+        "  (3) Click Start AirPlay Receiver. The first time, if a \"Bonjour Service Required\" window appears, click Yes, "
+        "then click Yes in User Account Control (administrator rights needed, one time only; on school or work PCs, "
+        "ask your IT staff). If Windows Firewall asks, allow access.\n"
         "  (4) On the iPhone, open Control Center → Screen Mirroring and choose this PC. "
-        "Video and sound start right away.",
+        "Video and sound start right away.\n"
+        "  If the status stays at \"AirPlay receiver is off\", the Bonjour service usually wasn't installed (you clicked No, "
+        "declined User Account Control, or don't have administrator rights). Click Start AirPlay Receiver again and allow the install.",
     ),
     (
         "7. Screen Recorder",

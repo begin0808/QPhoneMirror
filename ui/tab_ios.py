@@ -1,11 +1,11 @@
-"""QPhoneMirror Apple iPhone / iPad AirPlay 投影分頁（支援一鍵下載安裝核心，免額外安裝 Bonjour）。"""
+"""QPhoneMirror Apple iPhone / iPad AirPlay 投影分頁（支援一鍵下載安裝核心，並顯示 Bonjour 服務狀態）。"""
 
 from __future__ import annotations
 
 import threading
 from pathlib import Path
 from tkinter import filedialog
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Optional
 
 import customtkinter as ctk
 
@@ -13,7 +13,7 @@ from config.i18n import tr
 from config.settings import SettingsManager
 from config.themes import CORNER_BADGE, CORNER_BTN, CORNER_CARD, CORNER_INPUT, FONT_FAMILY
 from core.binary_manager import BinaryManager
-from core.ios_engine import IOSEngine, check_bonjour_service, get_local_ip, open_bonjour_guide
+from core.ios_engine import IOSEngine, bonjour_service_state, check_bonjour_service, get_local_ip, open_bonjour_guide
 from ui.components.auto_wrap import enable_auto_wrap
 from ui.components.clean_option_menu import CleanOptionMenu
 
@@ -88,7 +88,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.core_desc = ctk.CTkLabel(
             core_text_col,
-            text=tr("按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay（內建 mDNS 廣播服務，免額外安裝 Bonjour）。"),
+            text=tr("按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay；第一次開啟接收器時，若電腦沒有 Bonjour 服務會詢問是否安裝（需要系統管理員權限，只需一次）。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=430,
@@ -278,7 +278,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.gui_mode_hint_lbl = ctk.CTkLabel(
             self.ctrl_card,
-            text=tr("提示：目前使用一鍵下載攜帶版核心，裝置名稱與畫質設定請於啟動後的 UxPlay 視窗內調整。"),
+            text=tr("提示：目前使用一鍵下載攜帶版核心，啟動後會常駐在右下角系統匣；裝置名稱與畫質等設定請在系統匣的 uxplay-windows 圖示按右鍵調整。"),
             font=(FONT_FAMILY, 11),
             anchor="w",
             wraplength=700,
@@ -362,8 +362,8 @@ class IOSTab(ctk.CTkScrollableFrame):
         self.ip_lbl.configure(text=tr("電腦目前區域網路 IP：{ip}", ip=ip))
 
         mode = self.binary_manager.get_uxplay_mode()
+        self._refresh_bonjour_label(mode)
         if mode == "gui":
-            self.bonjour_lbl.configure(text=tr("廣播服務：已安裝攜帶版 AirPlay 核心（內建 mDNS，免額外安裝 Bonjour）"))
             # 攜帶版 GUI 核心不吃命令列參數，停用無效欄位並清楚提示，避免使用者誤以為設定失效
             self.name_entry.configure(state="disabled")
             self.ios_res_menu.configure(state="disabled")
@@ -371,13 +371,30 @@ class IOSTab(ctk.CTkScrollableFrame):
             self.sw_ios_audio.configure(state="disabled")
             self.gui_mode_hint_lbl.pack(fill="x", padx=14, pady=(0, 8), before=self.btn_row)
         else:
-            _, bonjour_msg = check_bonjour_service()
-            self.bonjour_lbl.configure(text=tr("Bonjour 狀態：{status}", status=bonjour_msg))
             self.name_entry.configure(state="normal")
             self.ios_res_menu.configure(state="normal")
             self.ios_fps_menu.configure(state="normal")
             self.sw_ios_audio.configure(state="normal")
             self.gui_mode_hint_lbl.pack_forget()
+
+    def _refresh_bonjour_label(self, mode: Optional[str] = None) -> None:
+        """顯示 Windows Bonjour 服務狀態（攜帶版與命令列版 AirPlay 核心都靠它讓 iPhone 搜尋到電腦）。"""
+        if mode is None:
+            mode = self.binary_manager.get_uxplay_mode()
+        if mode != "gui":
+            _, bonjour_msg = check_bonjour_service()
+            self.bonjour_lbl.configure(text=tr("Bonjour 狀態：{status}", status=bonjour_msg))
+            return
+        state, status = bonjour_service_state()
+        if state == "running":
+            text = tr("Bonjour 服務：已安裝並執行中")
+        elif state == "missing":
+            text = tr("Bonjour 服務：尚未安裝（第一次開啟接收器時會詢問是否安裝，需要系統管理員權限，只需一次）")
+        elif state == "stopped":
+            text = tr("Bonjour 服務：已安裝，但目前狀態為「{status}」", status=status)
+        else:
+            text = tr("Bonjour 服務：無法確認狀態")
+        self.bonjour_lbl.configure(text=text)
 
     def _start_download_uxplay(self) -> None:
         if self._downloading:
@@ -474,8 +491,11 @@ class IOSTab(ctk.CTkScrollableFrame):
             }
         )
 
-        def _on_status(_state: str, text: str) -> None:
+        def _on_status(state: str, text: str) -> None:
             self._safe_after(0, lambda t=text: self.airplay_status_lbl.configure(text=t))
+            if state in ("stopped", "error"):
+                # 核心結束後重新檢查：使用者可能剛安裝好（或拒絕安裝）Bonjour 服務
+                self._safe_after(0, self._refresh_bonjour_label)
 
         _, msg = self.engine.start_airplay(
             display_name=name,

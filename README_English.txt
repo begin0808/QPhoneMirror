@@ -41,8 +41,10 @@ GitHub: https://github.com/begin0808/QPhoneMirror
 ------------------------------------------------------------
 1. Connect the iPhone or iPad and the PC to the same Wi-Fi network.
 2. On the "iPhone AirPlay" tab, click "Download & Install" the first time.
-   The portable core includes mDNS, so Bonjour is not needed.
 3. Click "Start AirPlay Receiver".
+   The first time, if a "Bonjour Service Required" window appears, click Yes, then click Yes
+   in User Account Control (administrator rights needed, one time only). If you click No,
+   the receiver closes and the status shows that it's off.
 4. On the iPhone, open Control Center > Screen Mirroring and choose this PC.
 
 ------------------------------------------------------------

@@ -29,7 +29,8 @@
 - **No-USB-debugging fallback**: one click opens Windows' built-in wireless display receiver (Miracast / Smart View, with help installing Wireless Display if it's missing) or Phone Link, which you can control with the mouse.
 
 ### 2. iPhone / iPad AirPlay
-- **One-click portable receiver**: downloads a 64-bit portable AirPlay receiver for Windows from an open-source project, with built-in mDNS, so Apple Bonjour or iTunes is not required. Manual `.zip` import is also supported.
+- **One-click portable receiver**: downloads a 64-bit portable AirPlay receiver for Windows from an open-source project. No need to download Apple Bonjour or iTunes separately. Manual `.zip` import is also supported.
+- **Bonjour service on first start**: if the PC doesn't have the Bonjour service, the receiver shows a "Bonjour Service Required" window the first time it starts. Click Yes and allow administrator rights (one time only).
 - **Simple to use**: start the receiver, then choose **Screen Mirroring** in Control Center on your iPhone or iPad to mirror both picture and sound.
 
 ### 3. High-quality PC screen recording (works on its own, no phone required)
@@ -81,7 +82,12 @@
 - **Wi-Fi fails**: make sure the phone and PC are on the same Wi-Fi network and Windows Firewall is not blocking QPhoneMirror.
 - **Details**: click **View Log** in the lower-left corner to see full connection and error details.
 
-### Q3: Why do recordings of Netflix and other streaming services have sound but a black picture?
+### Q3: The AirPlay receiver stays "off", or my iPhone can't find the PC
+- **Make sure you clicked Start AirPlay Receiver**: "off" is also the status before you click it.
+- **Allow the Bonjour service install**: the first time, a "Bonjour Service Required" window appears. Click **Yes**, then **Yes** in User Account Control. If you click No, or the PC has no administrator rights, the receiver closes and the status goes back to "off". On school or work PCs, ask your IT staff to install it once. The Bonjour service line on the AirPlay tab shows whether it's installed.
+- **Allow firewall access**: if Windows Firewall asks, allow access, and make sure the iPhone and the PC are on the same Wi-Fi network.
+
+### Q4: Why do recordings of Netflix and other streaming services have sound but a black picture?
 - **This is expected, not a bug**: video on Netflix, Disney+, Apple TV+ and similar services is protected by DRM. Windows renders it through a protected video path, so every screen recorder (including OBS and Xbox Game Bar) captures a black picture.
 - **All three capture modes behave the same**: full screen, app window and selected region all show black for protected video.
 - **Everything else records normally**: regular web pages, slides, software tutorials, online meetings and the phone mirroring window are not affected.

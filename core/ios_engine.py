@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from typing import Callable, Optional, Set
 
@@ -92,25 +93,39 @@ def get_local_ip() -> str:
         sock.close()
 
 
+def bonjour_service_state() -> tuple[str, str]:
+    """回傳 Windows「Bonjour Service」狀態：('running' | 'stopped' | 'missing' | 'unknown', 原始狀態字串)。
+
+    一鍵下載的 uxplay-windows 2.x 攜帶版需要這個服務做 AirPlay 廣播（mDNS）；
+    電腦沒有時，核心第一次啟動會詢問是否安裝（需系統管理員權限），拒絕或失敗就會自行結束。
+    """
+    if sys.platform != "win32":
+        return "running", ""
+    try:
+        status = str(psutil.win_service_get("Bonjour Service").status() or "")
+    except psutil.NoSuchProcess:
+        return "missing", ""
+    except Exception:
+        return "unknown", ""
+    return ("running" if status == "running" else "stopped"), status
+
+
 def check_bonjour_service() -> tuple[bool, str]:
-    """檢測 Windows 是否已安裝並啟動 Apple Bonjour Service（AirPlay 廣播搜尋必備）。"""
+    """檢測 Windows 是否已安裝並啟動 Apple Bonjour Service（命令列版 UxPlay 廣播搜尋必備）。"""
     if sys.platform != "win32":
         return True, tr("非 Windows 環境，略過 Bonjour 檢查")
 
-    try:
-        svc = psutil.win_service_get("Bonjour Service")
-        info = svc.as_dict()
-        status = info.get("status", "")
-        if status == "running":
-            return True, tr("Apple Bonjour 廣播服務正常運作中")
+    state, status = bonjour_service_state()
+    if state == "running":
+        return True, tr("Apple Bonjour 廣播服務正常運作中")
+    if state == "stopped":
         return False, tr("已安裝 Bonjour，但目前狀態為「{status}」（建議至 Windows 服務啟動）", status=status)
-    except psutil.NoSuchProcess:
+    if state == "missing":
         return (
             False,
             tr("尚未偵測到 Apple Bonjour 服務（若 iPhone 搜尋不到電腦，建議安裝 Bonjour 或 iTunes）"),
         )
-    except Exception:
-        return False, tr("無法確認 Bonjour 服務狀態（若已安裝 iTunes 通常已內建）")
+    return False, tr("無法確認 Bonjour 服務狀態（若已安裝 iTunes 通常已內建）")
 
 
 def open_bonjour_guide() -> None:
@@ -176,7 +191,7 @@ class IOSEngine:
                 env.setdefault("GST_PLUGIN_PATH", str(gst_candidate))
                 break
 
-        # 攜帶版 GUI 核心（如 uxplay-windows.exe，內建 mDNS 免裝 Bonjour）
+        # 攜帶版 GUI 核心（uxplay-windows.exe，常駐於系統匣；廣播需要 Windows 的 Bonjour 服務）
         if mode == "gui":
             if self._is_exe_already_running(uxplay.name):
                 msg = tr("偵測到 {name} 已在系統中執行（請檢查右下角系統匣或工作列）。", name=uxplay.name)
@@ -184,7 +199,14 @@ class IOSEngine:
                 self._emit_status(on_status, "waiting", msg)
                 return True, msg
 
+            bonjour_state, _ = bonjour_service_state()
             self._log(log_cb, tr("正在啟動 AirPlay 攜帶版接收器 ({name})...", name=uxplay.name))
+            if bonjour_state == "missing":
+                self._log(
+                    log_cb,
+                    tr("這台電腦尚未安裝 Bonjour 服務：AirPlay 核心會跳出「Bonjour Service Required」視窗詢問是否安裝，請按 Yes，並在「使用者帳戶控制」視窗按「是」（需要系統管理員權限，只需安裝一次）。"),
+                )
+            started_at = time.monotonic()
             try:
                 proc = subprocess.Popen(
                     [str(uxplay)],
@@ -200,17 +222,14 @@ class IOSEngine:
                 self._proc = proc
                 self._stopped_pids.discard(proc.pid)
 
-            self._emit_status(
-                on_status,
-                "waiting",
-                tr("AirPlay 接收器已啟動（內建 mDNS，免安裝 Bonjour）！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」連線。"),
-            )
             watcher = threading.Thread(
                 target=self._watch_gui_process,
-                args=(proc, log_cb, on_status),
+                args=(proc, started_at, log_cb, on_status),
                 daemon=True,
             )
             watcher.start()
+            if bonjour_state == "missing":
+                return True, tr("AirPlay 接收器啟動中：第一次使用會跳出「Bonjour Service Required」視窗，請按 Yes，並在「使用者帳戶控制」視窗按「是」（需要系統管理員權限，只需一次）。完成後從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。")
             return True, tr("AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。")
 
         # 命令列版核心（uxplay.exe）
@@ -266,16 +285,46 @@ class IOSEngine:
     def _watch_gui_process(
         self,
         proc: subprocess.Popen,
+        started_at: float,
         log_cb: LogCallback,
         on_status: StatusCallback,
     ) -> None:
-        proc.wait()
+        code = proc.wait()
+        elapsed = time.monotonic() - started_at
         with self._lock:
             is_current = self._proc is proc
             if is_current:
                 self._proc = None
             self._stopped_pids.discard(proc.pid)
-        if is_current:
+        if not is_current:
+            return  # 由「停止接收」主動關閉，狀態由 stop_airplay 與分頁處理
+
+        # 核心自行結束：依 Bonjour 服務狀態與執行時間判斷原因，讓使用者知道下一步該怎麼做
+        state, status = bonjour_service_state()
+        if state == "missing":
+            self._log(
+                log_cb,
+                tr("AirPlay 核心已關閉（狀態碼 {code}）：這台電腦沒有安裝 Bonjour 服務。AirPlay 核心第一次啟動時需要安裝 Bonjour 服務（需要系統管理員權限），若在詢問視窗按了 No、在「使用者帳戶控制」視窗按了「否」，或沒有系統管理員權限，核心就會自動關閉。", code=code),
+            )
+            self._emit_status(
+                on_status,
+                "error",
+                tr("AirPlay 核心已關閉：Bonjour 服務沒有安裝成功（需要系統管理員權限）。請再按一次「開啟 AirPlay 接收服務」，在詢問視窗按 Yes，並在「使用者帳戶控制」視窗按「是」；學校或公司電腦請找資訊人員協助安裝一次。"),
+            )
+        elif state == "stopped":
+            self._log(log_cb, tr("AirPlay 核心已關閉（狀態碼 {code}）：Bonjour 服務已安裝，但目前狀態為「{status}」。", code=code, status=status))
+            self._emit_status(
+                on_status,
+                "error",
+                tr("AirPlay 核心已關閉：Bonjour 服務沒有在執行（目前狀態：{status}）。請重新啟動電腦，或到 Windows「服務」啟動 Bonjour Service 後再試一次。", status=status),
+            )
+        elif elapsed < 15:
+            self._log(
+                log_cb,
+                tr("AirPlay 核心啟動後 {sec} 秒就結束了（狀態碼 {code}）。可能被防毒軟體攔截或核心檔案不完整，可按左下角「更新核心」重新下載 AirPlay 核心後再試。", sec=f"{elapsed:.1f}", code=code),
+            )
+            self._emit_status(on_status, "error", tr("AirPlay 核心啟動後很快就結束了，請按左下角「檢視執行紀錄」查看原因。"))
+        else:
             self._log(log_cb, tr("AirPlay 接收器已關閉。"))
             self._emit_status(on_status, "stopped", tr("AirPlay 接收器目前未啟動"))
 

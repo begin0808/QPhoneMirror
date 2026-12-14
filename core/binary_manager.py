@@ -610,7 +610,7 @@ class BinaryManager:
             self.invalidate_cache()
             if self.get_uxplay_path():
                 self._emit(progress_cb, 1.0, tr("AirPlay 核心 ({version}) 安裝完成！", version=tag))
-                msg = tr("蘋果 AirPlay 核心 ({version}) 已自動安裝完成（內建 mDNS，免額外安裝 Bonjour）。", version=tag)
+                msg = tr("蘋果 AirPlay 核心 ({version}) 已自動安裝完成。第一次開啟接收器時，若電腦沒有 Bonjour 服務會詢問是否安裝（需要系統管理員權限，只需一次）。", version=tag)
                 self._log(log_cb, msg)
                 return True, msg
 
