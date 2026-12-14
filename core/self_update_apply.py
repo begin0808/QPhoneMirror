@@ -185,7 +185,7 @@ class OldProcessStillRunning(RuntimeError):
 
 
 def classify_error(exc: BaseException) -> str:
-    """把例外歸類成簡單代碼，由重新開啟的程式顯示對應語言的白話說明。"""
+    """把例外歸類成簡單類別，由重新開啟的程式顯示對應語言的白話說明。"""
     seen = set()
     cur: Optional[BaseException] = exc
     while cur is not None and id(cur) not in seen:
