@@ -371,9 +371,9 @@ EN: dict[str, str] = {
         "in Control Center to share screen and audio."
     ),
     "首次使用：尚未安裝蘋果 AirPlay 投影核心（UxPlay）": "Setup: AirPlay core (UxPlay) not installed",
-    "按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay；第一次開啟接收器時，若電腦沒有 Bonjour 服務會詢問是否安裝（需要系統管理員權限，只需一次）。": (
-        "Downloads the portable Windows core to bin/uxplay. The first time you start the receiver, it offers to install "
-        "the Bonjour service if this PC doesn't have it (administrator rights needed, one time only)."
+    "按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay；第一次開啟時需允許安裝 Bonjour 服務（只需一次）。": (
+        "Downloads the portable Windows core to bin/uxplay. Allow the Bonjour service install the first time you "
+        "start the receiver (one time only)."
     ),
     "手動匯入 .zip": "Import .zip",
     "連線環境檢查（請確認 iPhone / iPad 與電腦連接同一個 Wi-Fi）": "Network check (iPhone/iPad and PC must be on the same Wi-Fi)",

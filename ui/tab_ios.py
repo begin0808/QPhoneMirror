@@ -88,7 +88,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.core_desc = ctk.CTkLabel(
             core_text_col,
-            text=tr("按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay；第一次開啟接收器時，若電腦沒有 Bonjour 服務會詢問是否安裝（需要系統管理員權限，只需一次）。"),
+            text=tr("按下右側按鈕將自動下載 Windows 攜帶版核心至 bin/uxplay；第一次開啟時需允許安裝 Bonjour 服務（只需一次）。"),
             font=(FONT_FAMILY, 12),
             anchor="w",
             wraplength=430,
@@ -381,7 +381,8 @@ class IOSTab(ctk.CTkScrollableFrame):
         """顯示 Windows Bonjour 服務狀態（攜帶版與命令列版 AirPlay 核心都靠它讓 iPhone 搜尋到電腦）。"""
         if mode is None:
             mode = self.binary_manager.get_uxplay_mode()
-        if mode != "gui":
+        # 只有手動放入的命令列版 uxplay.exe 沿用舊說明；一鍵下載的攜帶版（含尚未安裝時）顯示攜帶版說明
+        if mode == "cli":
             _, bonjour_msg = check_bonjour_service()
             self.bonjour_lbl.configure(text=tr("Bonjour 狀態：{status}", status=bonjour_msg))
             return
