@@ -92,7 +92,7 @@
 - **Allow firewall access**: if Windows Firewall asks, allow access, and make sure the iPhone and the PC are on the same Wi-Fi network.
 
 ### Q4: How do I update to a new version? Do I need to download the cores again?
-- **V20261214-4 and later**: click **Check for App Updates** in the lower-left corner, then **Update Now** when a new version is out. QPhoneMirror downloads it, verifies the SHA-256, replaces itself and reopens in about a minute. Only the app itself is replaced: `bin` (cores), `config` (settings) and `captures` (screenshots and recordings) are kept. If the update fails, the previous version is restored automatically.
+- **V20261215 and later**: click **Check for App Updates** in the lower-left corner, then **Update Now** when a new version is out. QPhoneMirror downloads it, verifies the SHA-256, replaces itself and reopens in about a minute. Only the app itself is replaced: `bin` (cores), `config` (settings) and `captures` (screenshots and recordings) are kept. If the update fails, the previous version is restored automatically.
 - **Updating from an earlier version (one time only)**: download and extract the new version, then copy the `bin` and `config` folders from your old folder into the new one (`captures` too, if you like). Your cores and settings carry over.
 - **When automatic update isn't possible**: if QPhoneMirror is in `Program Files`, on a write-protected USB drive, or the PC has restore protection, it can't replace its own files. Click **Download Page** and update manually as described above.
 
