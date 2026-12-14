@@ -139,7 +139,7 @@ EN: dict[str, str] = {
         "mirror window to rotate the picture, or Alt + R to switch the phone between portrait and landscape (if the app supports it).",
     "畫面方向：投影畫面將固定旋轉 {deg} 度（同步錄影也會套用）。": "Orientation: the picture will be rotated {deg} degrees (recordings too).",
     "目前的安卓投影核心版本較舊，不支援部分設定（例如「畫面方向」）。請按左下角「更新核心」更新安卓核心，或把畫面方向改回「自動」。（{line}）":
-        "Your Android core is too old for some settings (such as Orientation). Click Update Core in the lower-left "
+        "Your Android core is too old for some settings (such as Orientation). Click Update in the lower-left "
         "corner to update it, or set Orientation back to Auto. ({line})",
     "開始投影（支援電腦滑鼠與鍵盤操作）": "Start Mirroring",
     "停止投影": "Stop",
@@ -758,6 +758,65 @@ EN: dict[str, str] = {
     "已偵測到 {count} 組麥克風：{names}": "Found {count} microphone(s): {names}",
     "已變更截圖與錄影儲存資料夾：{path}": "Save folder changed: {path}",
     "自訂儲存資料夾不存在或沒有寫入權限（{path}），已自動回退至預設目錄：{default}": "The custom save folder is missing or not writable ({path}). Using the default folder: {default}",
+    # ── 程式一鍵更新 ──
+    "檢查程式更新": "Check for App Updates",
+    "有新版本 {version}": "Update to {version}",
+    "程式正在結束中，無法更新。": "QPhoneMirror is closing and can't update now.",
+    "電腦螢幕錄影正在進行或封裝中，請等待完成後再更新程式。": "A screen recording is in progress or being saved. Update after it finishes.",
+    "安卓投影正在進行中，請先按下「停止投影」再更新程式。": "Android mirroring is running. Click Stop before updating.",
+    "AirPlay 接收器正在執行中，請先按下「停止接收」再更新程式。": "The AirPlay receiver is running. Click Stop before updating.",
+    "核心正在下載中，請等待完成後再更新程式。": "A core is downloading. Update after it finishes.",
+    "正在關閉程式並更新到 {version}...": "Closing QPhoneMirror and updating to {version}...",
+    "無法啟動更新程式：{error}": "Couldn't start the updater: {error}",
+    "無法啟動更新程式：{error}\n原本的程式沒有變動，可改到下載頁手動下載新版。": "Couldn't start the updater: {error}\nNothing was changed. You can download the new version from the download page instead.",
+    "程式已從 {old} 更新到 {new}，核心與設定都已保留。": "Updated from {old} to {new}. Cores and settings were kept.",
+    "已更新到 {new}！\n已安裝的核心、設定，以及截圖與錄影檔都已保留，可以直接使用。": "Updated to {new}!\nYour installed cores, settings, screenshots and recordings were kept. You're ready to go.",
+    "更新到 {new} 沒有完成，程式已還原為 {old}，可以照常使用。\n原因：{error}\n可以稍後再試一次，或到下載頁手動下載新版。": "The update to {new} didn't finish, so QPhoneMirror was restored to {old} and works as before.\nReason: {error}\nTry again later, or download the new version from the download page.",
+    "正在下載新版 {version}...": "Downloading {version}...",
+    "驗證完成，正在解壓縮新版...": "Verified. Extracting the new version...",
+    "新版已準備完成。": "The new version is ready.",
+    "檢查更新失敗（HTTP {code}）。": "Couldn't check for updates (HTTP {code}).",
+    "無法辨識最新版的版本號：{tag}": "Unrecognized version number: {tag}",
+    "找不到新版的免安裝版壓縮檔，請改到下載頁手動下載。": "The portable ZIP for the new version wasn't found. Please download it from the download page.",
+    "找不到新版的 SHA-256 驗證碼，為了安全不會自動安裝，請改到下載頁手動下載。": "No SHA-256 checksum was found for the new version, so it won't be installed automatically. Please download it from the download page.",
+    "新版壓縮檔內找不到 QPhoneMirror.exe，已停止更新。": "QPhoneMirror.exe wasn't found in the new ZIP. The update was stopped.",
+    "無法連線到 GitHub 檢查更新，請確認網路連線後再試一次。（{error}）": "Couldn't reach GitHub to check for updates. Check your internet connection and try again. ({error})",
+    "下載新版失敗：{error}": "Download failed: {error}",
+    "解壓縮新版失敗：{error}": "Couldn't extract the new version: {error}",
+    "GitHub 回傳的更新資訊格式不正確，請稍後再試。": "GitHub returned unexpected update information. Please try again later.",
+    "新版壓縮檔內容異常，已停止更新。": "The new ZIP looks wrong. The update was stopped.",
+    "已取消更新。": "Update canceled.",
+    "正在向 GitHub 檢查最新版本...": "Checking GitHub for the latest version...",
+    "你使用的已經是最新版本，不需要更新。": "You're already on the latest version.",
+    "檢查更新：目前已是最新版本（{version}）。": "Update check: already on the latest version ({version}).",
+    "發現新版本：{latest}（目前版本 {version}）。": "New version available: {latest} (you have {version}).",
+    "更新中...": "Updating...",
+    "開始一鍵更新：{version} → {latest}": "Starting update: {version} → {latest}",
+    "目前版本：{version}": "Current version: {version}",
+    "一鍵更新只會替換程式本體；已安裝的核心、設定，以及截圖與錄影檔都會保留，不必重新下載核心。": "Updating replaces only the app itself. Your installed cores, settings, screenshots and recordings are kept, so there's no need to download the cores again.",
+    "程式啟動時自動檢查新版本（每天最多一次）": "Check for updates when QPhoneMirror starts (at most once a day)",
+    "稍後再說": "Later",
+    "前往下載頁": "Download Page",
+    "立即更新": "Update Now",
+    "正在取消下載...": "Canceling the download...",
+    "正在檢查更新，請稍候...": "Checking for updates, please wait...",
+    "目前已是最新版本": "You're up to date",
+    "目前版本：{version}（GitHub 最新版：{latest}）": "Current version: {version} (latest on GitHub: {latest})",
+    "發現新版本 {version}": "New version {version} available",
+    "目前版本：{version}　→　最新版本：{latest}": "Current version: {version}  →  Latest: {latest}",
+    "（請按「前往下載頁」查看這一版的更新說明。）": "(Click Download Page to see what's new in this version.)",
+    "目前是從原始碼執行，無法自動更新；請按「前往下載頁」下載新版。": "Running from source code, so automatic updates aren't available. Click Download Page to get the new version.",
+    "按下「立即更新」後會自動下載、驗證並重新開啟程式，大約需要 1 分鐘。": "Update Now downloads and verifies the new version, then reopens QPhoneMirror. It takes about a minute.",
+    "正在清理上次更新留下的暫存檔，請稍候幾秒再按一次。": "Cleaning up files from the last update. Please try again in a few seconds.",
+    "程式所在的資料夾無法寫入（例如放在 Program Files、防寫隨身碟，或電腦有還原保護），無法自動更新。請按「前往下載頁」手動下載新版。": "QPhoneMirror's folder can't be written to (for example, it's in Program Files, on a write-protected USB drive, or the PC has restore protection), so it can't update itself. Click Download Page to download the new version.",
+    "取消": "Cancel",
+    "新版已下載並驗證完成，程式即將關閉並自動更新，完成後會自動重新開啟。": "The new version was downloaded and verified. QPhoneMirror will now close, update and reopen automatically.",
+    "新版 {latest} 已下載並驗證完成，準備關閉程式並替換。": "{latest} was downloaded and verified. Closing QPhoneMirror to replace it.",
+    "自動檢查更新失敗：{error}": "Automatic update check failed: {error}",
+    "自動檢查更新：目前已是最新版本（{version}）。": "Automatic update check: already on the latest version ({version}).",
+    "檢查更新失敗：{error}": "Update check failed: {error}",
+    "一鍵更新未完成：{error}": "Update didn't finish: {error}",
+    "更新失敗，原本的程式沒有變動。": "The update failed. Nothing was changed.",
 }
 
 
@@ -773,6 +832,9 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "  • Recorder (FFmpeg): screen recording and audio mixing.\n"
         "  • To get newer versions later, click Update in the lower-left corner. If a download fails, "
         "the current core is kept.\n"
+        "  • Updating QPhoneMirror: click Check for App Updates in the lower-left corner (it also checks automatically once a day). "
+        "When a new version is out, click Update Now. It downloads, verifies and reopens by itself, "
+        "and your installed cores, settings, screenshots and recordings are kept.\n"
         "  • Portable: once the cores are installed, you can zip the whole folder and use it on another PC.",
     ),
     (

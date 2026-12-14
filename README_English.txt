@@ -15,6 +15,11 @@ GitHub: https://github.com/begin0808/QPhoneMirror
 3. Each feature needs a core the first time. Click "Download & Install" on its tab.
    To get newer cores later, click "Update" in the lower-left corner.
    If a download fails, the current core is kept.
+4. When a new version of QPhoneMirror is out, click "Check for App Updates" in the
+   lower-left corner, then "Update Now". It downloads, verifies and reopens by itself,
+   and keeps your installed cores, settings and recordings (it also checks once a day).
+   Updating from an older version by hand? Copy the bin and config folders from the
+   old folder into the new one to keep your cores and settings.
 
 ------------------------------------------------------------
 [Android Mirroring]

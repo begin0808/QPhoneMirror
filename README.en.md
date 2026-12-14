@@ -11,6 +11,7 @@
 
 - **Completely free, no ads, no watermark, nothing to install on the phone**
 - **One-click core download**: on first use, each feature downloads its official open-source core (Scrcpy / UxPlay / FFmpeg) from GitHub; after that it works fully offline. You can later update each core with **Update** in the lower-left corner.
+- **One-click app update**: when a new version is out, the lower-left button shows it. Click **Update Now** and QPhoneMirror downloads it, verifies the SHA-256, and reopens. Your installed cores, settings and recordings are kept, so there's no need to download the cores again.
 - **English and Traditional Chinese interface**: follows your Windows display language on first launch; change it under **Theme & Language** in the lower-left corner (applies after a restart)
 - **Three high-contrast themes, switchable instantly**: Sakura Mint, Forest Oat and Starry Night (all buttons and text meet WCAG contrast ≥ 4.5:1)
 
@@ -58,6 +59,7 @@
 2. Extract it to any folder (for example `D:\Tools\QPhoneMirror`) and double-click `QPhoneMirror.exe`.
 3. The first time you use each tab, click **Download & Install** at the top to set it up automatically.
 4. To switch to the latest official core later, click **Update** in the lower-left corner and update each core individually; if a download fails, your current core is kept unchanged.
+5. When a new version of QPhoneMirror is out, click **Check for App Updates** in the lower-left corner, then **Update Now** (it also checks automatically once a day). The cores don't need to be downloaded again.
 
 > **File safety check**
 > Every release on the [Releases page](https://github.com/begin0808/QPhoneMirror/releases) lists its SHA-256 checksum and a VirusTotal scan report.
@@ -89,7 +91,12 @@
 - **Allow the Bonjour service install**: the first time, a "Bonjour Service Required" window appears. Click **Yes**, then **Yes** in User Account Control. If you click No, or the PC has no administrator rights, the receiver closes and the status goes back to "off". On school or work PCs, ask your IT staff to install it once. The Bonjour service line on the AirPlay tab shows whether it's installed.
 - **Allow firewall access**: if Windows Firewall asks, allow access, and make sure the iPhone and the PC are on the same Wi-Fi network.
 
-### Q4: Why do recordings of Netflix and other streaming services have sound but a black picture?
+### Q4: How do I update to a new version? Do I need to download the cores again?
+- **V20261214-4 and later**: click **Check for App Updates** in the lower-left corner, then **Update Now** when a new version is out. QPhoneMirror downloads it, verifies the SHA-256, replaces itself and reopens in about a minute. Only the app itself is replaced: `bin` (cores), `config` (settings) and `captures` (screenshots and recordings) are kept. If the update fails, the previous version is restored automatically.
+- **Updating from an earlier version (one time only)**: download and extract the new version, then copy the `bin` and `config` folders from your old folder into the new one (`captures` too, if you like). Your cores and settings carry over.
+- **When automatic update isn't possible**: if QPhoneMirror is in `Program Files`, on a write-protected USB drive, or the PC has restore protection, it can't replace its own files. Click **Download Page** and update manually as described above.
+
+### Q5: Why do recordings of Netflix and other streaming services have sound but a black picture?
 - **This is expected, not a bug**: video on Netflix, Disney+, Apple TV+ and similar services is protected by DRM. Windows renders it through a protected video path, so every screen recorder (including OBS and Xbox Game Bar) captures a black picture.
 - **All three capture modes behave the same**: full screen, app window and selected region all show black for protected video.
 - **Everything else records normally**: regular web pages, slides, software tutorials, online meetings and the phone mirroring window are not affected.

@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from tkinter import messagebox
 import webbrowser
@@ -45,6 +46,8 @@ from core.android_engine import AndroidEngine
 from core.binary_manager import BinaryManager
 from core.ios_engine import IOSEngine
 from core.screen_recorder import ScreenRecorderEngine
+from core import updater
+from ui.components.app_update_dialog import AppUpdateDialog
 from ui.components.clean_option_menu import CleanOptionMenu
 from ui.components.core_update_dialog import CoreUpdateDialog
 from ui.components.log_console import LogWindowManager
@@ -101,6 +104,15 @@ class QPhoneMirrorApp(ctk.CTk):
             }.get(key),
             on_installed=self._recheck_all_cores,
         )
+        self.app_update = AppUpdateDialog(
+            self,
+            theme=self.theme,
+            settings=self.settings,
+            log_cb=self.log_manager.append,
+            block_reason=self._app_update_block_reason,
+            on_ready=self._begin_self_update,
+        )
+        self._update_available: Optional[str] = None
         self._apply_theme_all()
         self._refresh_sidebar_status()
 
@@ -113,6 +125,9 @@ class QPhoneMirrorApp(ctk.CTk):
 
         # 背景清理上次異常結束殘留的下載暫存檔，並救回未完成封裝的錄影
         self.after(1500, self._startup_housekeeping)
+        # 一鍵更新：顯示上次更新結果，並於啟動後自動檢查新版本（每天最多一次）
+        self.after(800, self._handle_update_result)
+        self.after(6000, self._auto_check_update)
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -388,7 +403,17 @@ class QPhoneMirrorApp(ctk.CTk):
             font=(FONT_FAMILY, 12),
             command=self.log_manager.show,
         )
-        self.open_log_btn.pack(fill="x", padx=10, pady=(0, 8))
+        self.open_log_btn.pack(fill="x", padx=10, pady=(0, 5))
+
+        self.check_update_btn = ctk.CTkButton(
+            self.status_card,
+            text=tr("檢查程式更新"),
+            height=28,
+            corner_radius=CORNER_BTN,
+            font=(FONT_FAMILY, 12),
+            command=self._open_app_update,
+        )
+        self.check_update_btn.pack(fill="x", padx=10, pady=(0, 8))
 
         # ── 右側內容分頁容器 ──
         self.content_container = ctk.CTkFrame(self.body_frame, fg_color="transparent")
@@ -511,6 +536,7 @@ class QPhoneMirrorApp(ctk.CTk):
             border_width=1,
             border_color=t["border"],
         )
+        self._style_update_button()
 
         self.copyright_prefix.configure(text_color=t["text_secondary"])
         self.studio_link.configure(text_color=t["accent_primary_hover"])
@@ -523,6 +549,7 @@ class QPhoneMirrorApp(ctk.CTk):
         self.tab_guide.apply_theme(t)
         self.log_manager.apply_theme(t)
         self.core_update.apply_theme(t)
+        self.app_update.apply_theme(t)
 
     def _refresh_sidebar_status(self) -> None:
         status = self.binary_manager.check_status()
@@ -558,6 +585,125 @@ class QPhoneMirrorApp(ctk.CTk):
         if self._closing:
             return
         self.core_update.show()
+
+    # ── 程式一鍵更新 ──
+    def _open_app_update(self) -> None:
+        if self._closing:
+            return
+        self.app_update.check_now()
+
+    def _style_update_button(self) -> None:
+        t = self.theme
+        if self._update_available:
+            self.check_update_btn.configure(
+                text=tr("有新版本 {version}", version=self._update_available),
+                fg_color=t["accent_primary"],
+                hover_color=t["accent_primary_hover"],
+                text_color=t["text_on_accent"],
+                border_width=0,
+            )
+        else:
+            self.check_update_btn.configure(
+                text=tr("檢查程式更新"),
+                fg_color=t["bg_input"],
+                hover_color=t["nav_hover"],
+                text_color=t["text_secondary"],
+                border_width=1,
+                border_color=t["border"],
+            )
+
+    def _app_update_block_reason(self) -> Optional[str]:
+        if self._closing:
+            return tr("程式正在結束中，無法更新。")
+        if self.recorder_engine.is_busy():
+            return tr("電腦螢幕錄影正在進行或封裝中，請等待完成後再更新程式。")
+        if self.android_engine.is_mirroring():
+            return tr("安卓投影正在進行中，請先按下「停止投影」再更新程式。")
+        if self.ios_engine.is_running():
+            return tr("AirPlay 接收器正在執行中，請先按下「停止接收」再更新程式。")
+        if self.core_update.is_busy() or any(
+            getattr(tab, "_downloading", False) for tab in (self.tab_android, self.tab_ios, self.tab_recorder)
+        ):
+            return tr("核心正在下載中，請等待完成後再更新程式。")
+        return None
+
+    def _begin_self_update(self, new_root: Path, version: str) -> None:
+        """新版已準備好：啟動新版程式執行替換（它會等本程式關閉），接著關閉本程式。"""
+        reason = self._app_update_block_reason()
+        if reason:
+            messagebox.showwarning(APP_NAME, reason, parent=self)
+            return
+        try:
+            updater.launch_applier(new_root, version)
+        except Exception as exc:
+            self.log_manager.append(tr("無法啟動更新程式：{error}", error=exc))
+            messagebox.showerror(
+                APP_NAME,
+                tr("無法啟動更新程式：{error}\n原本的程式沒有變動，可改到下載頁手動下載新版。", error=exc),
+                parent=self,
+            )
+            return
+        self.log_manager.append(tr("正在關閉程式並更新到 {version}...", version=version))
+        self._on_close()
+
+    def _handle_update_result(self) -> None:
+        """一鍵更新後重新開啟時，顯示更新結果並清理暫存。"""
+        result = updater.read_update_result()
+        if result:
+            to_ver, from_ver = str(result.get("to", "")), str(result.get("from", ""))
+            if result.get("ok"):
+                self.log_manager.append(tr("程式已從 {old} 更新到 {new}，核心與設定都已保留。", old=from_ver, new=APP_VERSION))
+                messagebox.showinfo(
+                    APP_NAME,
+                    tr("已更新到 {new}！\n已安裝的核心、設定，以及截圖與錄影檔都已保留，可以直接使用。", new=APP_VERSION),
+                    parent=self,
+                )
+            else:
+                for line in result.get("log", []) or []:
+                    self.log_manager.append(f"[Update] {line}")
+                messagebox.showwarning(
+                    APP_NAME,
+                    tr(
+                        "更新到 {new} 沒有完成，程式已還原為 {old}，可以照常使用。\n原因：{error}\n可以稍後再試一次，或到下載頁手動下載新版。",
+                        new=to_ver,
+                        old=APP_VERSION,
+                        error=result.get("error", ""),
+                    ),
+                    parent=self,
+                )
+
+        if updater.update_dir().exists():
+            self.app_update.cleanup_running = True
+
+            def _cleanup() -> None:
+                try:
+                    updater.cleanup_update_dir(wait_sec=60.0 if result else 5.0)
+                finally:
+                    self.app_update.cleanup_running = False
+
+            threading.Thread(target=_cleanup, daemon=True).start()
+
+    def _auto_check_update(self) -> None:
+        if self._closing or not updater.can_self_update():
+            return
+        if not self.settings.get("update_auto_check", True):
+            return
+        try:
+            last = float(self.settings.get("update_last_check", 0) or 0)
+        except (TypeError, ValueError):
+            last = 0.0
+        if time.time() - last < 24 * 3600:
+            return
+
+        def _found(info: updater.UpdateInfo) -> None:
+            if self._closing:
+                return
+            self._update_available = info.version
+            self._style_update_button()
+            if not self._has_active_jobs():
+                self.app_update.show_available(info)
+
+        self.app_update.check_in_background(_found)
 
     def _core_update_block_reason(self, key: str) -> Optional[str]:
         """回傳目前無法更新指定核心的原因（核心檔案正在使用中時無法替換）。"""
@@ -600,7 +746,7 @@ class QPhoneMirrorApp(ctk.CTk):
         try:
             if self.recorder_engine.is_busy() or self.android_engine.is_mirroring() or self.ios_engine.is_running():
                 return True
-            if self.core_update.is_busy():
+            if self.core_update.is_busy() or self.app_update.is_busy():
                 return True
             return any(getattr(tab, "_downloading", False) for tab in (self.tab_android, self.tab_ios, self.tab_recorder))
         except Exception:
