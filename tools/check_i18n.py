@@ -25,6 +25,7 @@ CJK = re.compile(r"[㐀-鿿＀-￯　-〿]")
 INDIRECT_TABLES = {
     "RES_OPTIONS",
     "BITRATE_OPTIONS",
+    "ORIENT_OPTIONS",
     "MODE_OPTIONS",
     "QUALITY_OPTIONS",
     "REMOTE_KEYS",

@@ -26,6 +26,9 @@ GitHub: https://github.com/begin0808/QPhoneMirror
   - "USB → Wi-Fi": connect by USB once, click the button, then unplug the cable.
   - "Pair with Code" (Android 11 or later): no cable needed. Enter the pairing IP:port
     and the 6-digit code from the phone's Wireless debugging screen.
+- Orientation: choose Rotate right 90° or Rotate left 90° to always mirror in landscape
+  (recordings too). While mirroring, press Alt + Left / Right to rotate the picture,
+  or Alt + R to switch the phone between portrait and landscape.
 - Toolbox: Screenshot, record while mirroring, Send File / Install APK
   (files go to the phone's Download folder), and remote buttons
   (Back, Home, Recents, volume, Power).
@@ -46,6 +49,10 @@ GitHub: https://github.com/begin0808/QPhoneMirror
    in User Account Control (administrator rights needed, one time only). If you click No,
    the receiver closes and the status shows that it's off.
 4. On the iPhone, open Control Center > Screen Mirroring and choose this PC.
+5. Landscape: turn off Rotation Lock on the iPhone and turn it sideways. Apps that
+   support landscape switch automatically. Advanced: right-click the uxplay-windows
+   tray icon > Edit UxPlay Arguments (Advanced), add -r R or -r L, then restart the
+   receiver to always rotate the picture 90 degrees.
 
 ------------------------------------------------------------
 [Screen Recorder]

@@ -62,6 +62,7 @@ class MirrorOptions:
     audio: bool = True
     always_on_top: bool = False
     record_video: bool = False
+    orientation: str = "auto"  # "auto", "90"（向右轉）, "270"（向左轉）, "180"
 
 
 class AndroidEngine:
@@ -506,6 +507,10 @@ class AndroidEngine:
             cmd.append("--no-audio")
         if options.always_on_top:
             cmd.append("--always-on-top")
+        if options.orientation in ("90", "180", "270"):
+            # 同時套用到投影視窗與同步錄影（scrcpy 2.0 以上支援）
+            cmd.append(f"--orientation={options.orientation}")
+            self._log(log_cb, tr("畫面方向：投影畫面將固定旋轉 {deg} 度（同步錄影也會套用）。", deg=options.orientation))
 
         record_path: Optional[Path] = None
         if options.record_video:
@@ -612,6 +617,8 @@ class AndroidEngine:
             return tr("錄影已完成存檔：{line}", line=line)
         if "texture:" in low:
             return tr("畫面串流已建立：{line}", line=line)
+        if "unrecognized option" in low or "invalid option" in low or "unknown option" in low:
+            return tr("目前的安卓投影核心版本較舊，不支援部分設定（例如「畫面方向」）。請按左下角「更新核心」更新安卓核心，或把畫面方向改回「自動」。（{line}）", line=line)
         if "error:" in low or "warn:" in low:
             return f"[Scrcpy] {line}"
         return None

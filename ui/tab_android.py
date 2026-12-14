@@ -33,6 +33,13 @@ BITRATE_OPTIONS = (
     ("4M", "4M 輕量流暢"),
 )
 
+ORIENT_OPTIONS = (
+    ("auto", "自動（跟隨手機）"),
+    ("90", "向右轉 90°"),
+    ("270", "向左轉 90°"),
+    ("180", "上下顛倒 180°"),
+)
+
 NO_DEVICE_LABEL = "（尚未偵測到手機）"
 
 REMOTE_KEYS: List[Tuple[str, int]] = [
@@ -96,6 +103,8 @@ class AndroidTab(ctk.CTkScrollableFrame):
         self._res_key_to_label = {key: tr(label) for key, label in RES_OPTIONS}
         self._br_label_to_key = {tr(label): key for key, label in BITRATE_OPTIONS}
         self._br_key_to_label = {key: tr(label) for key, label in BITRATE_OPTIONS}
+        self._orient_label_to_key = {tr(label): key for key, label in ORIENT_OPTIONS}
+        self._orient_key_to_label = {key: tr(label) for key, label in ORIENT_OPTIONS}
 
         self._build_ui()
         self.apply_theme(theme)
@@ -437,6 +446,36 @@ class AndroidTab(ctk.CTkScrollableFrame):
             command=lambda _: self._save_options(),
         )
         self.br_menu.pack(fill="x")
+
+        orient_col = ctk.CTkFrame(select_row, fg_color="transparent")
+        orient_col.grid(row=1, column=0, sticky="ew", padx=(0, 6), pady=(6, 0))
+        self.orient_lbl = ctk.CTkLabel(orient_col, text=tr("畫面方向"), font=(FONT_FAMILY, 12, "bold"), anchor="w")
+        self.orient_lbl.pack(fill="x", pady=(0, 2))
+        saved_orient = self._orient_key_to_label.get(
+            str(self.settings.get("android_orientation", "auto")), self._orient_key_to_label["auto"]
+        )
+        self.orient_var = ctk.StringVar(value=saved_orient)
+        self.orient_menu = CleanOptionMenu(
+            orient_col,
+            variable=self.orient_var,
+            values=list(self._orient_label_to_key.keys()),
+            height=30,
+            corner_radius=CORNER_INPUT,
+            font=(FONT_FAMILY, 12),
+            dropdown_font=(FONT_FAMILY, 12),
+            command=lambda _: self._save_options(),
+        )
+        self.orient_menu.pack(fill="x")
+
+        self.orient_hint = ctk.CTkLabel(
+            select_row,
+            text=tr("提示：畫面方向在下次開始投影時套用。投影中也可在投影視窗按 Alt + ← / → 臨時旋轉畫面，按 Alt + R 讓手機切換直向／橫向（需 App 支援）。"),
+            font=(FONT_FAMILY, 11),
+            anchor="w",
+            justify="left",
+            wraplength=440,
+        )
+        self.orient_hint.grid(row=1, column=1, columnspan=2, sticky="sw", padx=(4, 0), pady=(6, 2))
 
         sw_grid = ctk.CTkFrame(self.opt_card, fg_color="transparent")
         sw_grid.pack(fill="x", padx=14, pady=(2, 8))
@@ -1106,6 +1145,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
                 "android_stay_awake": bool(self.sw_awake.get()),
                 "android_always_on_top": bool(self.sw_ontop.get()),
                 "android_record_video": bool(self.sw_record.get()),
+                "android_orientation": self._orient_label_to_key.get(self.orient_var.get(), "auto"),
             }
         )
 
@@ -1120,6 +1160,7 @@ class AndroidTab(ctk.CTkScrollableFrame):
             audio=bool(self.sw_audio.get()),
             always_on_top=bool(self.sw_ontop.get()),
             record_video=bool(self.sw_record.get()),
+            orientation=self._orient_label_to_key.get(self.orient_var.get(), "auto"),
         )
 
     def _start_mirror(self) -> None:
@@ -1276,14 +1317,16 @@ class AndroidTab(ctk.CTkScrollableFrame):
             self.res_lbl,
             self.fps_lbl,
             self.br_lbl,
+            self.orient_lbl,
             self.sv_title,
         ):
             lbl.configure(text_color=theme["text_primary"])
 
         self.sv_desc.configure(text_color=theme["text_secondary"])
+        self.orient_hint.configure(text_color=theme["text_secondary"])
         self.device_bubble.configure(fg_color=theme["bg_badge"])
 
-        for menu in (self.device_menu, self.res_menu, self.fps_menu, self.br_menu):
+        for menu in (self.device_menu, self.res_menu, self.fps_menu, self.br_menu, self.orient_menu):
             menu.configure(
                 fg_color=theme["bg_input"],
                 button_color=theme["accent_primary"],

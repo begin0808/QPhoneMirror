@@ -129,6 +129,18 @@ EN: dict[str, str] = {
     "投影時保持手機不休眠": "Keep phone awake",
     "投影視窗永遠保持在最上層": "Keep window on top",
     "投影時同步錄製 MP4 影片（儲存至 captures 資料夾）": "Record to MP4 while mirroring (saved to captures)",
+    "畫面方向": "Orientation",
+    "自動（跟隨手機）": "Auto (follow phone)",
+    "向右轉 90°": "Rotate right 90°",
+    "向左轉 90°": "Rotate left 90°",
+    "上下顛倒 180°": "Upside down 180°",
+    "提示：畫面方向在下次開始投影時套用。投影中也可在投影視窗按 Alt + ← / → 臨時旋轉畫面，按 Alt + R 讓手機切換直向／橫向（需 App 支援）。":
+        "Tip: Orientation applies the next time you start mirroring. While mirroring, press Alt + Left / Right in the "
+        "mirror window to rotate the picture, or Alt + R to switch the phone between portrait and landscape (if the app supports it).",
+    "畫面方向：投影畫面將固定旋轉 {deg} 度（同步錄影也會套用）。": "Orientation: the picture will be rotated {deg} degrees (recordings too).",
+    "目前的安卓投影核心版本較舊，不支援部分設定（例如「畫面方向」）。請按左下角「更新核心」更新安卓核心，或把畫面方向改回「自動」。（{line}）":
+        "Your Android core is too old for some settings (such as Orientation). Click Update Core in the lower-left "
+        "corner to update it, or set Orientation back to Auto. ({line})",
     "開始投影（支援電腦滑鼠與鍵盤操作）": "Start Mirroring",
     "停止投影": "Stop",
     "停止中...": "Stopping...",
@@ -822,7 +834,13 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "  (4) On the iPhone, open Control Center → Screen Mirroring and choose this PC. "
         "Video and sound start right away.\n"
         "  If the status stays at \"AirPlay receiver is off\", the Bonjour service usually wasn't installed (you clicked No, "
-        "declined User Account Control, or don't have administrator rights). Click Start AirPlay Receiver again and allow the install.",
+        "declined User Account Control, or don't have administrator rights). Click Start AirPlay Receiver again and allow the install.\n"
+        "  Landscape view: turn off Rotation Lock in Control Center on the iPhone, then turn the phone sideways. "
+        "Apps that support landscape (videos, slides, games) switch to landscape automatically. "
+        "The Home Screen stays portrait on most iPhones.\n"
+        "  Advanced: to always rotate the picture by 90 degrees on the PC, right-click the uxplay-windows icon in the "
+        "system tray → Edit UxPlay Arguments (Advanced), add -r R (rotate right) or -r L (rotate left), then click "
+        "Stop and start the receiver again. Remove the argument to undo it.",
     ),
     (
         "7. Screen Recorder",
@@ -838,6 +856,11 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "Android mirror window shortcuts\n"
         "  • Alt + F: full screen    • Alt + O: turn the phone screen off (Alt + Shift + O turns it back on)\n"
         "  • Alt + H or middle-click: Home    • Alt + B or right-click: Back    • Alt + Up / Down: volume\n"
+        "  • Alt + Left / Right: rotate the mirrored picture 90 degrees (the phone itself doesn't rotate)\n"
+        "  • Alt + R: ask the phone to switch between portrait and landscape (the app must support it; "
+        "most home screens are portrait only)\n"
+        "  To always mirror in landscape, set Orientation on the Android tab to Rotate right 90° or Rotate left 90°. "
+        "Recordings are rotated too.\n"
         "FAQ\n"
         "  • Phone not found: use a data cable (not a charge-only cable), turn on USB debugging and tap Allow on the phone.\n"
         "  • Wi-Fi connection fails: make sure the phone and PC are on the same network and Windows Firewall "

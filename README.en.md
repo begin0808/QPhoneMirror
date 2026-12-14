@@ -22,6 +22,7 @@
 
 ### 1. Android mirroring (USB + Wi-Fi)
 - **Plug and play over USB**: detects the phone automatically; control the phone with your PC mouse and keyboard, forward phone audio (Android 11+), and turn off the phone screen while mirroring to save power.
+- **Orientation**: always rotate the mirrored picture 90 degrees right or left (recordings too). While mirroring, press `Alt + Left / Right` to rotate the picture, or `Alt + R` to switch the phone between portrait and landscape.
 - **Two ways to go wireless**:
   - **USB to Wi-Fi**: connect once by USB, switch to wireless ADB with one click, then unplug.
   - **6-digit pairing code (Android 11+)**: pair over Wi-Fi without any cable.
@@ -32,6 +33,7 @@
 - **One-click portable receiver**: downloads a 64-bit portable AirPlay receiver for Windows from an open-source project. No need to download Apple Bonjour or iTunes separately. Manual `.zip` import is also supported.
 - **Bonjour service on first start**: if the PC doesn't have the Bonjour service, the receiver shows a "Bonjour Service Required" window the first time it starts. Click Yes and allow administrator rights (one time only).
 - **Simple to use**: start the receiver, then choose **Screen Mirroring** in Control Center on your iPhone or iPad to mirror both picture and sound.
+- **Landscape view**: turn off Rotation Lock on the iPhone and turn it sideways. Apps that support landscape (videos, slides, games) switch to landscape automatically.
 
 ### 3. High-quality PC screen recording (works on its own, no phone required)
 - **Three capture modes**:

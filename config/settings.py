@@ -153,6 +153,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "android_audio": True,
     "android_always_on_top": False,
     "android_record_video": False,
+    "android_orientation": "auto",
     "android_auto_detect": True,
     "android_last_ip": "",
     "android_wifi_port": 5555,
