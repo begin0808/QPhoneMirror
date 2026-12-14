@@ -65,21 +65,40 @@ def _retry(action, what: str, log: _Logger, timeout: float = RETRY_SEC) -> None:
             time.sleep(0.5)
 
 
+def long_path(path: Path) -> str:
+    """Windows 長路徑格式（\\?\ 前綴），避免程式資料夾路徑較深時超過 260 字元限制。"""
+    s = os.path.abspath(str(path))
+    if os.name != "nt" or s.startswith("\\\\?\\"):
+        return s
+    if s.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + s[2:]
+    return "\\\\?\\" + s
+
+
+def _exists(path: Path) -> bool:
+    return os.path.lexists(long_path(path))
+
+
 def _remove(path: Path) -> None:
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-    elif path.exists():
-        path.unlink()
+    lp = long_path(path)
+    if os.path.isdir(lp) and not os.path.islink(lp):
+        shutil.rmtree(lp)
+    elif os.path.lexists(lp):
+        os.remove(lp)
 
 
 def _copy(src: Path, dst: Path) -> None:
     # 重試前先清掉上一次複製到一半的內容，避免「目的地已存在」
-    if dst.exists() or dst.is_symlink():
+    if _exists(dst):
         _remove(dst)
-    if src.is_dir():
-        shutil.copytree(src, dst)
+    if os.path.isdir(long_path(src)):
+        shutil.copytree(long_path(src), long_path(dst))
     else:
-        shutil.copy2(src, dst)
+        shutil.copy2(long_path(src), long_path(dst))
+
+
+def _move(src: Path, dst: Path) -> None:
+    os.replace(long_path(src), long_path(dst))
 
 
 def _wait_pid_exit(pid: int, log: _Logger) -> bool:
@@ -113,9 +132,9 @@ def replace_program_files(src_root: Path, target_dir: Path, log: _Logger) -> Non
 
     items = sorted(p.name for p in src_root.iterdir() if p.name not in KEEP_ITEMS)
     backup = target_dir / UPDATE_DIR_NAME / "backup"
-    if backup.exists():
-        shutil.rmtree(backup, ignore_errors=True)
-    backup.mkdir(parents=True, exist_ok=True)
+    if _exists(backup):
+        shutil.rmtree(long_path(backup), ignore_errors=True)
+    os.makedirs(long_path(backup), exist_ok=True)
     log(f"items to replace: {', '.join(items)}")
 
     moved: List[str] = []
@@ -123,8 +142,8 @@ def replace_program_files(src_root: Path, target_dir: Path, log: _Logger) -> Non
     try:
         for name in items:
             cur = target_dir / name
-            if cur.exists():
-                _retry(lambda c=cur, n=name: os.replace(c, backup / n), f"move old {name}", log)
+            if _exists(cur):
+                _retry(lambda c=cur, n=name: _move(c, backup / n), f"move old {name}", log)
                 moved.append(name)
         for name in items:
             _retry(lambda n=name: _copy(src_root / n, target_dir / n), f"copy new {name}", log)
@@ -140,9 +159,9 @@ def replace_program_files(src_root: Path, target_dir: Path, log: _Logger) -> Non
         for name in moved:
             try:
                 dst = target_dir / name
-                if dst.exists():
+                if _exists(dst):
                     _remove(dst)
-                _retry(lambda n=name: os.replace(backup / n, target_dir / n), f"restore {name}", log)
+                _retry(lambda n=name: _move(backup / n, target_dir / n), f"restore {name}", log)
             except Exception as rs_exc:
                 log(f"restore {name} failed: {rs_exc}")
         raise

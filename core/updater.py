@@ -17,14 +17,14 @@ import threading
 import time
 import zipfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable, Optional, Tuple
 
 import requests
 
 from config.i18n import is_english, tr
 from config.settings import APP_VERSION, GITHUB_URL, get_app_dir
-from core.self_update_apply import APPLY_FLAG, EXE_NAME, RESULT_FILE_NAME, UPDATE_DIR_NAME
+from core.self_update_apply import APPLY_FLAG, EXE_NAME, RESULT_FILE_NAME, UPDATE_DIR_NAME, long_path
 
 ProgressCallback = Optional[Callable[[float, str], None]]
 
@@ -187,10 +187,10 @@ def download_and_prepare(
         raise UpdateError(tr("找不到新版的 SHA-256 驗證碼，為了安全不會自動安裝，請改到下載頁手動下載。"))
 
     base = update_dir()
-    staging = base / "staging"
+    staging = base / "new"
     for old in (staging, base / "backup"):
-        if old.exists():
-            shutil.rmtree(old, ignore_errors=True)
+        if os.path.lexists(long_path(old)):
+            shutil.rmtree(long_path(old), ignore_errors=True)
     base.mkdir(parents=True, exist_ok=True)
     part = base / "download.zip.part"
     part.unlink(missing_ok=True)
@@ -247,19 +247,36 @@ def download_and_prepare(
 
 
 def _extract(zip_path: Path, staging: Path) -> Path:
-    staging.mkdir(parents=True, exist_ok=True)
-    root = staging.resolve()
+    """解壓縮到 staging；去掉壓縮檔最外層的「QPhoneMirror_免安裝版_Vxxx」資料夾並使用長路徑格式，
+    避免程式資料夾路徑較深時，_internal 內的長檔名超過 Windows 260 字元限制。"""
     with zipfile.ZipFile(zip_path) as zf:
-        for member in zf.infolist():
-            dest = (staging / member.filename).resolve()
-            if not dest.is_relative_to(root):
+        members = [m for m in zf.infolist() if m.filename.replace("\\", "/").strip("/")]
+        names = [m.filename.replace("\\", "/") for m in members]
+        for name in names:
+            parts = PurePosixPath(name).parts
+            if name.startswith("/") or ":" in name or ".." in parts:
                 raise UpdateError(tr("新版壓縮檔內容異常，已停止更新。"))
-        zf.extractall(staging)
-    candidates = [p.parent for p in staging.rglob(EXE_NAME)]
-    candidates = [c for c in candidates if (c / "_internal").is_dir()]
-    if not candidates:
+        tops = {n.split("/", 1)[0] for n in names}
+        prefix = ""
+        if len(tops) == 1 and f"{next(iter(tops))}/{EXE_NAME}" in names:
+            prefix = next(iter(tops)) + "/"
+        if not any(n == prefix + EXE_NAME for n in names):
+            raise UpdateError(tr("新版壓縮檔內找不到 QPhoneMirror.exe，已停止更新。"))
+        os.makedirs(long_path(staging), exist_ok=True)
+        for member, name in zip(members, names):
+            rel = name[len(prefix):] if prefix and name.startswith(prefix) else name
+            if not rel or rel == "/":
+                continue
+            dest = long_path(staging / Path(*PurePosixPath(rel).parts))
+            if name.endswith("/"):
+                os.makedirs(dest, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with zf.open(member) as src, open(dest, "wb") as dst:
+                shutil.copyfileobj(src, dst, 1048576)
+    if not os.path.isdir(long_path(staging / "_internal")):
         raise UpdateError(tr("新版壓縮檔內找不到 QPhoneMirror.exe，已停止更新。"))
-    return min(candidates, key=lambda p: len(p.parts))
+    return staging
 
 
 def launch_applier(new_root: Path, to_version: str) -> None:
@@ -297,9 +314,9 @@ def cleanup_update_dir(wait_sec: float = 60.0) -> bool:
     """刪除 _update 暫存（替換程式可能還在結束中，檔案暫時被占用，因此重試一段時間）。"""
     base = update_dir()
     deadline = time.monotonic() + wait_sec
-    while base.exists():
-        shutil.rmtree(base, ignore_errors=True)
-        if not base.exists():
+    while os.path.lexists(long_path(base)):
+        shutil.rmtree(long_path(base), ignore_errors=True)
+        if not os.path.lexists(long_path(base)):
             return True
         if time.monotonic() >= deadline:
             return False
