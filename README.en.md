@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-1B825B?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/badge/Version-V20261213--5-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
+[![Release](https://img.shields.io/badge/Version-V20261214--2-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 
 **QPhoneMirror** is a **free, open-source, portable (no installation)** Windows app for mirroring Android phones and iPhones/iPads to your PC and for recording your PC screen in high quality.
 
@@ -59,7 +59,7 @@
 
 > **File safety check**
 > Every release on the [Releases page](https://github.com/begin0808/QPhoneMirror/releases) lists its SHA-256 checksum and a VirusTotal scan report.
-> The latest version, V20261213-5, scanned **0 / 65** (no security vendor flagged it): [View the VirusTotal report](https://www.virustotal.com/gui/file/e30ca44d28116152e9eda1fda55fcd4a484c1dfb4fc1b5fa2cf131bedb753371)
+> The latest version, V20261214-2, scanned **0 / 63** (no security vendor flagged it): [View the VirusTotal report](https://www.virustotal.com/gui/file/41695c098b6865b1b56289d22bb87ab67eee0451950383f3b86bc048bfc8a80d)
 
 > **About the Windows Defender SmartScreen prompt**
 > This personal open-source project does not use a commercial code-signing certificate, so the first launch of `QPhoneMirror.exe` may show a blue "Windows protected your PC" prompt.

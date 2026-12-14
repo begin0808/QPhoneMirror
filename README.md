@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-1B825B?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/badge/Version-V20261213--5-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
+[![Release](https://img.shields.io/badge/Version-V20261214--2-C93B62?style=flat-square)](https://github.com/begin0808/QPhoneMirror/releases)
 
 **QPhoneMirror** 是一款專為 Windows 設計的**免費、開源、免安裝**跨平台手機投影與高畫質電腦螢幕錄影工具，介面支援**繁體中文與英文**。
 
@@ -59,7 +59,7 @@
 
 > **檔案安全檢查**
 > 每個版本的 [Releases 頁面](https://github.com/begin0808/QPhoneMirror/releases)都附有 SHA-256 校驗碼與 VirusTotal 掃描報告連結。
-> 最新版 V20261213-5 的掃描結果為 **0 / 65**（沒有任何防毒引擎判定有問題）：[檢視 VirusTotal 報告](https://www.virustotal.com/gui/file/e30ca44d28116152e9eda1fda55fcd4a484c1dfb4fc1b5fa2cf131bedb753371)
+> 最新版 V20261214-2 的掃描結果為 **0 / 63**（沒有任何防毒引擎判定有問題）：[檢視 VirusTotal 報告](https://www.virustotal.com/gui/file/41695c098b6865b1b56289d22bb87ab67eee0451950383f3b86bc048bfc8a80d)
 
 > **關於 Windows Defender SmartScreen 提示**
 > 由於個人開源專案未購買商業程式碼簽章憑證，首次執行 `QPhoneMirror.exe` 時 Windows 可能會顯示「Windows 已保護您的電腦」藍色提示。
