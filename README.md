@@ -73,7 +73,7 @@
 
 > **檔案安全檢查**
 > 每個版本的 [Releases 頁面](https://github.com/begin0808/QPhoneMirror/releases)都附有 SHA-256 校驗碼與 VirusTotal 掃描報告連結。
-> 最新版 V20261215-3 經 VirusTotal 掃描，**沒有任何防毒引擎判定有問題**：[檢視 VirusTotal 報告](https://www.virustotal.com/gui/file/b3e0e45aecdc201aa1b51c236bf9d8fb7c298956729fc7c418ed5de0a2a0b592)
+> 最新版 V20261215-3 的掃描結果為 **0 / 65**（沒有任何防毒引擎判定有問題）：[檢視 VirusTotal 報告](https://www.virustotal.com/gui/file/b3e0e45aecdc201aa1b51c236bf9d8fb7c298956729fc7c418ed5de0a2a0b592)
 
 > **關於 Windows Defender SmartScreen 提示**
 > 由於個人開源專案未購買商業程式碼簽章憑證，首次執行 `QPhoneMirror.exe` 時 Windows 可能會顯示「Windows 已保護您的電腦」藍色提示。

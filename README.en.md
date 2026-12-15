@@ -73,7 +73,7 @@
 
 > **File safety check**
 > Every release on the [Releases page](https://github.com/begin0808/QPhoneMirror/releases) lists its SHA-256 checksum and a VirusTotal scan report.
-> The latest version, V20261215-3, was scanned on VirusTotal and **no security vendor flagged it**: [View the VirusTotal report](https://www.virustotal.com/gui/file/b3e0e45aecdc201aa1b51c236bf9d8fb7c298956729fc7c418ed5de0a2a0b592)
+> The latest version, V20261215-3, scanned **0 / 65** (no security vendor flagged it): [View the VirusTotal report](https://www.virustotal.com/gui/file/b3e0e45aecdc201aa1b51c236bf9d8fb7c298956729fc7c418ed5de0a2a0b592)
 
 > **About the Windows Defender SmartScreen prompt**
 > This personal open-source project does not use a commercial code-signing certificate, so the first launch of `QPhoneMirror.exe` may show a blue "Windows protected your PC" prompt.
