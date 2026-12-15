@@ -15,6 +15,7 @@ from typing import Any, Callable, Optional, Set
 import psutil
 
 from config.i18n import tr
+from core import uxplay_args
 from core.binary_manager import BinaryManager
 
 LogCallback = Optional[Callable[[str], None]]
@@ -142,6 +143,8 @@ class IOSEngine:
         self._proc: Optional[Any] = None
         self._lock = threading.Lock()
         self._stopped_pids: Set[int] = set()
+        # 這次啟動是否為「自動修正參數後的重試」：重試後仍很快結束就不再重試，避免無限重開
+        self._args_retry = False
 
     @staticmethod
     def _proc_alive(proc: Any) -> bool:
@@ -183,6 +186,7 @@ class IOSEngine:
         audio: bool = True,
         log_cb: LogCallback = None,
         on_status: StatusCallback = None,
+        _args_retry: bool = False,
     ) -> tuple[bool, str]:
         """啟動 UxPlay AirPlay 接收服務。"""
         if self.is_running():
@@ -225,6 +229,13 @@ class IOSEngine:
                 self._log(log_cb, msg)
                 self._emit_status(on_status, "waiting", msg)
                 return True, msg
+
+            # 參數檔寫錯（名稱有空格、換行、全形符號等）會讓核心一啟動就結束：開啟前先自動修正
+            try:
+                uxplay_args.repair_args(drop_unknown=False, log_cb=log_cb)
+            except Exception as exc:
+                self._log(log_cb, tr("檢查 AirPlay 核心參數時發生錯誤：{error}", error=exc))
+            self._args_retry = _args_retry
 
             bonjour_state, _ = bonjour_service_state()
             self._log(log_cb, tr("正在啟動 AirPlay 攜帶版接收器 ({name})...", name=uxplay.name))
@@ -374,11 +385,7 @@ class IOSEngine:
                 tr("AirPlay 核心已關閉：Bonjour 服務沒有在執行（目前狀態：{status}）。請重新啟動電腦，或到 Windows「服務」啟動 Bonjour Service 後再試一次。", status=status),
             )
         elif elapsed < 15:
-            self._log(
-                log_cb,
-                tr("AirPlay 核心啟動後 {sec} 秒就結束了（狀態碼 {code}）。可能被防毒軟體攔截或核心檔案不完整，可按左下角「更新核心」重新下載 AirPlay 核心後再試。", sec=f"{elapsed:.1f}", code=code),
-            )
-            self._emit_status(on_status, "error", tr("AirPlay 核心啟動後很快就結束了，請按左下角「檢視執行紀錄」查看原因。"))
+            self._handle_quick_exit(elapsed, code, log_cb, on_status)
         else:
             self._log(log_cb, tr("AirPlay 接收器已關閉。"))
             self._emit_status(on_status, "stopped", tr("AirPlay 接收器目前未啟動"))
@@ -420,6 +427,58 @@ class IOSEngine:
         elif is_current:
             self._log(log_cb, tr("AirPlay 服務意外結束（狀態碼 {code}），請檢查是否已安裝 Bonjour 與 GStreamer。", code=code))
             self._emit_status(on_status, "error", tr("AirPlay 服務已停止，請檢視執行紀錄"))
+
+    def _handle_quick_exit(self, elapsed: float, code: Any, log_cb: LogCallback, on_status: StatusCallback) -> None:
+        """核心啟動後很快就結束：最常見的原因是參數檔寫錯，先自動修正並重開一次，再依參數狀況說明原因。"""
+        self._log(log_cb, tr("AirPlay 核心啟動後 {sec} 秒就結束了（狀態碼 {code}）。", sec=f"{elapsed:.1f}", code=code))
+        try:
+            content = uxplay_args.read_args()
+        except Exception:
+            content = None
+
+        if content is not None and not self._args_retry:
+            try:
+                fixed = uxplay_args.repair_args(drop_unknown=True, log_cb=log_cb)
+            except Exception:
+                fixed = False
+            if fixed:
+                self._log(log_cb, tr("正在用修正後的參數重新開啟 AirPlay 接收器..."))
+                ok, msg = self.start_airplay(log_cb=log_cb, on_status=on_status, _args_retry=True)
+                self._emit_status(on_status, "waiting" if ok else "error", msg)
+                return
+
+        if not uxplay_args.is_default(content):
+            self._log(
+                log_cb,
+                tr(
+                    "目前的 AirPlay 核心參數為「{args}」。核心很可能是因為這些參數而結束，請按 AirPlay 分頁的「重設核心參數」恢復預設值後再試一次。",
+                    args=" ".join((content or "").split()),
+                ),
+            )
+            self._emit_status(
+                on_status,
+                "error",
+                tr("AirPlay 核心啟動後很快就結束了：可能是核心參數設定有誤，請按下方「重設核心參數」恢復預設值後再試一次。"),
+            )
+            return
+
+        self._log(
+            log_cb,
+            tr("AirPlay 核心參數是預設值，核心仍很快結束：可能被防毒軟體攔截或核心檔案不完整，可按左下角「更新核心」重新下載 AirPlay 核心後再試。"),
+        )
+        self._emit_status(on_status, "error", tr("AirPlay 核心啟動後很快就結束了，請按左下角「檢視執行紀錄」查看原因。"))
+
+    def reset_core_args(self, log_cb: LogCallback = None) -> tuple[bool, str]:
+        """把攜帶版核心的參數恢復成預設值（舊設定會先備份）。"""
+        ok, info = uxplay_args.reset_to_default()
+        if not ok:
+            msg = tr("無法重設 AirPlay 核心參數：{error}", error=info)
+            self._log(log_cb, msg)
+            return False, msg
+        self._log(log_cb, tr("已將 AirPlay 核心參數恢復成預設值：{args}", args=uxplay_args.DEFAULT_ARGS))
+        if info:
+            self._log(log_cb, tr("原本的設定已備份到：{path}", path=info))
+        return True, tr("已將 AirPlay 核心參數恢復成預設值（裝置名稱為 uxplay-windows）。")
 
     def stop_airplay(self, log_cb: LogCallback = None) -> None:
         """安全終止 UxPlay 及其子程序，不殘留背景程序。"""

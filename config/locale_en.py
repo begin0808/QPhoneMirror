@@ -412,9 +412,10 @@ EN: dict[str, str] = {
     "解析度：": "Resolution:",
     "更新率：": "Frame rate:",
     "同步聲音至電腦": "Play audio on PC",
-    "提示：目前使用一鍵下載攜帶版核心，啟動後會常駐在右下角系統匣；裝置名稱與畫質等設定請在系統匣的 uxplay-windows 圖示按右鍵調整。": (
+    "提示：目前使用一鍵下載攜帶版核心，啟動後會常駐在右下角系統匣；裝置名稱與畫質等設定請在系統匣的 uxplay-windows 圖示按右鍵調整。參數寫錯時，開啟接收器前會自動修正，也可以按「重設核心參數」恢復預設值。": (
         "Note: the portable core ignores these settings. After it starts, it runs in the system tray; right-click the "
-        "uxplay-windows tray icon to change the name, quality and other settings."
+        "uxplay-windows tray icon to change the name, quality and other settings. Mistakes in those settings are fixed "
+        "automatically before the receiver starts, or click Reset Core Settings to restore the defaults."
     ),
     "開啟 AirPlay 接收服務": "Start AirPlay Receiver",
     "停止接收": "Stop",
@@ -473,16 +474,56 @@ EN: dict[str, str] = {
         "The AirPlay core closed: the Bonjour service isn't running (status: {status}). Restart the PC, or start "
         "Bonjour Service in Windows Services, then try again."
     ),
-    "AirPlay 核心啟動後 {sec} 秒就結束了（狀態碼 {code}）。可能被防毒軟體攔截或核心檔案不完整，可按左下角「更新核心」重新下載 AirPlay 核心後再試。": (
-        "The AirPlay core exited {sec} seconds after starting (exit code {code}). Antivirus software may have blocked it, "
-        "or the core files may be incomplete. Click Update in the lower-left corner to download the AirPlay core again."
-    ),
     "Bonjour 服務已就緒，AirPlay 核心已自動重新啟動，正在右下角系統匣等待 iPhone / iPad 連線。": (
         "The Bonjour service is ready. The AirPlay core restarted itself and is waiting in the system tray for your "
         "iPhone or iPad."
     ),
     "AirPlay 核心啟動後很快就結束了，請按左下角「檢視執行紀錄」查看原因。": (
         "The AirPlay core closed right after starting. Click View Log in the lower-left corner for details."
+    ),
+    "AirPlay 核心啟動後 {sec} 秒就結束了（狀態碼 {code}）。": "The AirPlay core closed {sec} seconds after starting (exit code {code}).",
+    "正在用修正後的參數重新開啟 AirPlay 接收器...": "Restarting the AirPlay receiver with the fixed settings...",
+    "目前的 AirPlay 核心參數為「{args}」。核心很可能是因為這些參數而結束，請按 AirPlay 分頁的「重設核心參數」恢復預設值後再試一次。": (
+        'The current AirPlay core settings are "{args}". They are the most likely reason the core closed. '
+        "Click Reset Core Settings on the AirPlay tab to restore the defaults, then try again."
+    ),
+    "AirPlay 核心啟動後很快就結束了：可能是核心參數設定有誤，請按下方「重設核心參數」恢復預設值後再試一次。": (
+        "The AirPlay core closed right after starting, probably because of a mistake in its settings. "
+        "Click Reset Core Settings below to restore the defaults, then try again."
+    ),
+    "AirPlay 核心參數是預設值，核心仍很快結束：可能被防毒軟體攔截或核心檔案不完整，可按左下角「更新核心」重新下載 AirPlay 核心後再試。": (
+        "The AirPlay core settings are already the defaults, but the core still closed right away. Antivirus software "
+        "may have blocked it, or the core files may be incomplete. Click Update in the lower-left corner to download "
+        "the AirPlay core again."
+    ),
+    "無法重設 AirPlay 核心參數：{error}": "Couldn't reset the AirPlay core settings: {error}",
+    "已將 AirPlay 核心參數恢復成預設值：{args}": "Restored the default AirPlay core settings: {args}",
+    "原本的設定已備份到：{path}": "Your previous settings were backed up to: {path}",
+    "已將 AirPlay 核心參數恢復成預設值（裝置名稱為 uxplay-windows）。": (
+        'Restored the default AirPlay core settings (device name "uxplay-windows").'
+    ),
+    "檢查 AirPlay 核心參數時發生錯誤：{error}": "Error while checking the AirPlay core settings: {error}",
+    "重設核心參數": "Reset Core Settings",
+    "要把 AirPlay 核心參數恢復成預設值嗎？\n\n裝置名稱會改回「uxplay-windows」，其他自訂參數（例如畫面旋轉）也會清除；原本的設定會自動備份。": (
+        'Restore the default AirPlay core settings?\n\nThe device name goes back to "uxplay-windows" and other custom '
+        "settings (such as rotation) are cleared. Your current settings are backed up first."
+    ),
+    "正在重設 AirPlay 核心參數...": "Resetting the AirPlay core settings...",
+    "參數有換行，已改成寫在同一行": "put the settings on one line (they were split across lines)",
+    "全形空白已改成半形空白": "replaced full-width spaces with normal spaces",
+    "全形的「－」已改成半形的「-」": 'replaced full-width dashes with "-"',
+    "裝置名稱「-n」後面沒有名稱，已移除": 'removed "-n" because no device name followed it',
+    "裝置名稱中間不能有空格，已改為「{name}」": 'device names can\'t contain spaces, so it was changed to "{name}"',
+    "已移除會讓核心直接結束的參數「{arg}」": 'removed "{arg}", which makes the core quit',
+    "已移除核心不認得的參數「{arg}」": 'removed "{arg}", which the core doesn\'t recognize',
+    "參數「{arg}」後面缺少設定值，已移除": 'removed "{arg}" because its value was missing',
+    "「-r」只能接 R（向右轉）或 L（向左轉），已移除「-r {value}」": '"-r" only accepts R (right) or L (left), so "-r {value}" was removed',
+    "「-r {value}」已改成大寫「-r {fixed}」": 'changed "-r {value}" to "-r {fixed}"',
+    "已移除多出來的文字「{word}」": 'removed the extra text "{word}"',
+    "沒有可用的參數，已恢復預設值": "no usable settings were left, so the defaults were restored",
+    "AirPlay 核心的參數設定有誤，但無法自動修正：{error}": "The AirPlay core settings have a mistake, but they couldn't be fixed automatically: {error}",
+    "AirPlay 核心的參數設定有誤，已自動修正：{fixes}。修正後的參數：{args}": (
+        "Fixed a mistake in the AirPlay core settings: {fixes}. New settings: {args}"
     ),
     "AirPlay 接收器已啟動！請從 iPhone / iPad 控制中心點選「螢幕鏡像輸出」選擇這台電腦。": (
         "AirPlay receiver started. Open Control Center, tap Screen Mirroring and choose this PC."
@@ -904,9 +945,13 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "  Landscape view: turn off Rotation Lock in Control Center on the iPhone, then turn the phone sideways. "
         "Apps that support landscape (videos, slides, games) switch to landscape automatically. "
         "The Home Screen stays portrait on most iPhones.\n"
+        "  If it says the AirPlay core closed right after starting: the core settings usually have a mistake "
+        "(for example, a space in the device name). QPhoneMirror fixes them and restarts the receiver automatically. "
+        "If it still won't start, click Reset Core Settings to restore the defaults.\n"
         "  Advanced: to always rotate the picture by 90 degrees on the PC, right-click the uxplay-windows icon in the "
-        "system tray → Edit UxPlay Arguments (Advanced), add -r R (rotate right) or -r L (rotate left), then click "
-        "Stop and start the receiver again. Remove the argument to undo it.",
+        "system tray → Edit UxPlay Arguments (Advanced). At the end of the same line, add a space and -r R (rotate right) "
+        "or -r L (rotate left), for example \"-n uxplay-windows -nh -r R\", then click Stop and start the receiver again. "
+        "The device name can't contain spaces. To undo it, click Reset Core Settings.",
     ),
     (
         "7. Screen Recorder",

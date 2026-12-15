@@ -90,6 +90,7 @@
 - **Make sure you clicked Start AirPlay Receiver**: "off" is also the status before you click it.
 - **Allow the Bonjour service install**: the first time, a "Bonjour Service Required" window appears. Click **Yes**, then **Yes** in User Account Control. If you click No, or the PC has no administrator rights, the receiver closes and the status goes back to "off". On school or work PCs, ask your IT staff to install it once. The Bonjour service line on the AirPlay tab shows whether it's installed.
 - **Allow firewall access**: if Windows Firewall asks, allow access, and make sure the iPhone and the PC are on the same Wi-Fi network.
+- **"The AirPlay core closed right after starting"**: this usually means the core settings have a mistake, such as a device name with a space or settings split across lines in the tray's "Edit UxPlay Arguments". V20261215-2 and later fix this automatically before starting the receiver. If it still won't start, click **Reset Core Settings** on the AirPlay tab to restore the defaults (your current settings are backed up first).
 
 ### Q4: How do I update to a new version? Do I need to download the cores again?
 - **V20261215 and later**: click **Check for App Updates** in the lower-left corner, then **Update Now** when a new version is out. QPhoneMirror downloads it, verifies the SHA-256, replaces itself and reopens in about a minute. Only the app itself is replaced: `bin` (cores), `config` (settings) and `captures` (screenshots and recordings) are kept. If the update fails, the previous version is restored automatically.

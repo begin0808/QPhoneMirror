@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 from typing import Any, Callable, Dict, Optional
 
 import customtkinter as ctk
@@ -278,7 +278,7 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         self.gui_mode_hint_lbl = ctk.CTkLabel(
             self.ctrl_card,
-            text=tr("提示：目前使用一鍵下載攜帶版核心，啟動後會常駐在右下角系統匣；裝置名稱與畫質等設定請在系統匣的 uxplay-windows 圖示按右鍵調整。"),
+            text=tr("提示：目前使用一鍵下載攜帶版核心，啟動後會常駐在右下角系統匣；裝置名稱與畫質等設定請在系統匣的 uxplay-windows 圖示按右鍵調整。參數寫錯時，開啟接收器前會自動修正，也可以按「重設核心參數」恢復預設值。"),
             font=(FONT_FAMILY, 11),
             anchor="w",
             wraplength=700,
@@ -309,6 +309,16 @@ class IOSTab(ctk.CTkScrollableFrame):
             command=self._stop_airplay,
         )
         self.stop_btn.pack(side="left")
+
+        # 攜帶版核心的參數寫錯會讓核心一啟動就結束：一鍵恢復預設值（只在攜帶版核心時顯示）
+        self.reset_args_btn = ctk.CTkButton(
+            self.btn_row,
+            text=tr("重設核心參數"),
+            height=40,
+            corner_radius=18,
+            font=(FONT_FAMILY, 13),
+            command=self._reset_core_args,
+        )
 
         # ── 卡片 3：iPhone 3 步驟說明 ──
         self.tip_card = ctk.CTkFrame(self, corner_radius=CORNER_CARD, border_width=2)
@@ -370,12 +380,14 @@ class IOSTab(ctk.CTkScrollableFrame):
             self.ios_fps_menu.configure(state="disabled")
             self.sw_ios_audio.configure(state="disabled")
             self.gui_mode_hint_lbl.pack(fill="x", padx=14, pady=(0, 8), before=self.btn_row)
+            self.reset_args_btn.pack(side="left", padx=(8, 0))
         else:
             self.name_entry.configure(state="normal")
             self.ios_res_menu.configure(state="normal")
             self.ios_fps_menu.configure(state="normal")
             self.sw_ios_audio.configure(state="normal")
             self.gui_mode_hint_lbl.pack_forget()
+            self.reset_args_btn.pack_forget()
 
     def _refresh_bonjour_label(self, mode: Optional[str] = None) -> None:
         """顯示 Windows Bonjour 服務狀態（攜帶版與命令列版 AirPlay 核心都靠它讓 iPhone 搜尋到電腦）。"""
@@ -534,6 +546,45 @@ class IOSTab(ctk.CTkScrollableFrame):
 
         threading.Thread(target=_worker, daemon=True).start()
 
+    def _reset_core_args(self) -> None:
+        """把 AirPlay 核心參數恢復成預設值；接收器正在執行時會自動停止並重新開啟，讓新設定立即生效。"""
+        if self._stopping:
+            return
+        confirm = messagebox.askyesno(
+            tr("重設核心參數"),
+            tr("要把 AirPlay 核心參數恢復成預設值嗎？\n\n裝置名稱會改回「uxplay-windows」，其他自訂參數（例如畫面旋轉）也會清除；原本的設定會自動備份。"),
+            parent=self.winfo_toplevel(),
+        )
+        if not confirm:
+            return
+        was_running = self.engine.is_running()
+        self._stopping = True
+        for btn in (self.start_btn, self.stop_btn, self.reset_args_btn):
+            btn.configure(state="disabled")
+        self.airplay_status_lbl.configure(text=tr("正在重設 AirPlay 核心參數..."))
+
+        def _worker() -> None:
+            ok, msg = False, ""
+            try:
+                if was_running:
+                    self.engine.stop_airplay(log_cb=self.log_cb)
+                ok, msg = self.engine.reset_core_args(log_cb=self.log_cb)
+            except Exception as exc:
+                msg = tr("無法重設 AirPlay 核心參數：{error}", error=exc)
+                self.log_cb(msg)
+
+            def _done() -> None:
+                self._stopping = False
+                for btn in (self.start_btn, self.stop_btn, self.reset_args_btn):
+                    btn.configure(state="normal")
+                self.airplay_status_lbl.configure(text=msg)
+                if ok and was_running:
+                    self._start_airplay()
+
+            self._safe_after(0, _done)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
     # ── 主題即時換膚 ──
     def apply_theme(self, theme: Dict[str, Any]) -> None:
         self._theme = theme
@@ -629,4 +680,10 @@ class IOSTab(ctk.CTkScrollableFrame):
             fg_color=theme["accent_secondary"],
             hover_color=theme["accent_secondary_hover"],
             text_color=theme["text_on_accent"],
+        )
+        self.reset_args_btn.configure(
+            fg_color=theme["bg_badge"],
+            hover_color=theme["nav_active"],
+            text_color=theme["text_primary"],
+            text_color_disabled=theme["text_secondary"],
         )

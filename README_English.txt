@@ -56,8 +56,13 @@ GitHub: https://github.com/begin0808/QPhoneMirror
 4. On the iPhone, open Control Center > Screen Mirroring and choose this PC.
 5. Landscape: turn off Rotation Lock on the iPhone and turn it sideways. Apps that
    support landscape switch automatically. Advanced: right-click the uxplay-windows
-   tray icon > Edit UxPlay Arguments (Advanced), add -r R or -r L, then restart the
-   receiver to always rotate the picture 90 degrees.
+   tray icon > Edit UxPlay Arguments (Advanced). At the end of the same line, add a space
+   and -r R or -r L (for example "-n uxplay-windows -nh -r R"), then restart the receiver to
+   always rotate the picture 90 degrees. The device name can't contain spaces.
+6. If it says the AirPlay core closed right after starting, the core settings usually have
+   a mistake. QPhoneMirror fixes them and restarts the receiver automatically. If it still
+   won't start, click Reset Core Settings on the AirPlay tab to restore the defaults (your
+   current settings are backed up first).
 
 ------------------------------------------------------------
 [Screen Recorder]
