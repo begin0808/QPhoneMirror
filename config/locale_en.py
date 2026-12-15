@@ -420,11 +420,14 @@ EN: dict[str, str] = {
     "開啟 AirPlay 接收服務": "Start AirPlay Receiver",
     "停止接收": "Stop",
     "iPhone / iPad 快速連線步驟": "Connect your iPhone / iPad",
-    "1. 確認 iPhone / iPad 和這台電腦連接在同一個 Wi-Fi。\n2. 按下上方「開啟 AirPlay 接收服務」（若首次使用，請先按最上方「一鍵下載並安裝核心」）。\n3. 從 iPhone 螢幕右上角往下滑開啟「控制中心」→ 點選「螢幕鏡像輸出」→ 選擇這台電腦即可開始同步畫面與聲音。": (
+    "1. 確認 iPhone / iPad 和這台電腦連接在同一個 Wi-Fi。\n2. 按下上方「開啟 AirPlay 接收服務」（若首次使用，請先按最上方「一鍵下載並安裝核心」）。\n3. 從 iPhone 右上角（電量圖示那裡）往下滑打開「控制中心」→ 點兩個重疊長方形的「螢幕鏡像輸出」圖示 → 選「uxplay-windows」（或你改的名稱）。\n4. 電腦第一次出現 Windows 防火牆提示時，請按「允許」。\n※ 「螢幕鏡像輸出」在控制中心，不在「設定」App 裡；沒有這個圖示時，長按控制中心空白處 →「加入控制項」加回來。": (
         "1. Connect your iPhone/iPad and this PC to the same Wi-Fi.\n"
         "2. Click Start AirPlay Receiver above (first time: click Download & Install at the top).\n"
-        "3. On your iPhone, swipe down from the top-right corner to open Control Center → tap Screen Mirroring "
-        "→ choose this PC."
+        "3. On your iPhone, swipe down from the top-right corner (where the battery icon is) to open Control Center "
+        "→ tap the Screen Mirroring icon (two overlapping rectangles) → choose \"uxplay-windows\" (or the name you set).\n"
+        "4. The first time, if Windows Firewall asks on the PC, click Allow.\n"
+        "Note: Screen Mirroring is in Control Center, not in the Settings app. If the icon is missing, touch and hold "
+        "an empty spot in Control Center → Add a Control to add it back."
     ),
     "請選擇已下載的 UxPlay Windows 壓縮檔 (.zip)": "Choose the downloaded UxPlay for Windows zip",
     "ZIP 壓縮檔": "ZIP files",
@@ -937,9 +940,16 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "  (2) On the iPhone AirPlay tab, click Download & Install the first time.\n"
         "  (3) Click Start AirPlay Receiver. The first time, if a \"Bonjour Service Required\" window appears, click Yes, "
         "then click Yes in User Account Control (administrator rights needed, one time only; on school or work PCs, "
-        "ask your IT staff). If Windows Firewall asks, allow access.\n"
-        "  (4) On the iPhone, open Control Center → Screen Mirroring and choose this PC. "
-        "Video and sound start right away.\n"
+        "ask your IT staff).\n"
+        "  (4) Open Screen Mirroring on the iPhone or iPad:\n"
+        "      ① Swipe down from the top-right corner (where the battery icon is) to open Control Center.\n"
+        "      ② Tap the icon with two overlapping rectangles. That's Screen Mirroring.\n"
+        "      ③ Choose \"uxplay-windows\" from the list (or the name you set). Video and sound start right away.\n"
+        "      ④ The first time, if Windows Firewall asks on the PC, click Allow.\n"
+        "  Screen Mirroring is in Control Center, not in the Settings app. If the icon isn't there, touch and hold "
+        "an empty spot in Control Center (or tap + in the top-left corner) → Add a Control → search for Screen Mirroring.\n"
+        "  If the PC isn't in the list: make sure the iPhone and the PC are on the same Wi-Fi. School or work Wi-Fi "
+        "sometimes blocks devices from finding each other; try home Wi-Fi or a phone hotspot instead.\n"
         "  If the status stays at \"AirPlay receiver is off\", the Bonjour service usually wasn't installed (you clicked No, "
         "declined User Account Control, or don't have administrator rights). Click Start AirPlay Receiver again and allow the install.\n"
         "  Landscape view: turn off Rotation Lock in Control Center on the iPhone, then turn the phone sideways. "

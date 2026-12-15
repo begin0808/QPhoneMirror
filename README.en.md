@@ -33,8 +33,18 @@
 ### 2. iPhone / iPad AirPlay
 - **One-click portable receiver**: downloads a 64-bit portable AirPlay receiver for Windows from an open-source project. No need to download Apple Bonjour or iTunes separately. Manual `.zip` import is also supported.
 - **Bonjour service on first start**: if the PC doesn't have the Bonjour service, the receiver shows a "Bonjour Service Required" window the first time it starts. Click Yes and allow administrator rights (one time only).
-- **Simple to use**: start the receiver, then choose **Screen Mirroring** in Control Center on your iPhone or iPad to mirror both picture and sound.
+- **Simple to use**: start the receiver, then choose **Screen Mirroring** in Control Center on your iPhone or iPad to mirror both picture and sound. Nothing to install on the phone.
 - **Landscape view**: turn off Rotation Lock on the iPhone and turn it sideways. Apps that support landscape (videos, slides, games) switch to landscape automatically.
+
+**How to mirror an iPhone or iPad**
+
+1. Connect the iPhone or iPad and the PC to the same Wi-Fi, then click **Start AirPlay Receiver** on the AirPlay tab in QPhoneMirror.
+2. On the iPhone, swipe down from the top-right corner (where the battery icon is) to open **Control Center**.
+3. Tap the icon with **two overlapping rectangles**. That's **Screen Mirroring**.
+4. Choose **uxplay-windows** from the list (or the name you set).
+5. The first time, if Windows Firewall asks on the PC, click **Allow**.
+
+> Screen Mirroring is in **Control Center**, not in the Settings app. If the icon isn't there, touch and hold an empty spot in Control Center (or tap + in the top-left corner) → Add a Control → search for Screen Mirroring.
 
 ### 3. High-quality PC screen recording (works on its own, no phone required)
 - **Three capture modes**:
@@ -90,6 +100,8 @@
 - **Make sure you clicked Start AirPlay Receiver**: "off" is also the status before you click it.
 - **Allow the Bonjour service install**: the first time, a "Bonjour Service Required" window appears. Click **Yes**, then **Yes** in User Account Control. If you click No, or the PC has no administrator rights, the receiver closes and the status goes back to "off". On school or work PCs, ask your IT staff to install it once. The Bonjour service line on the AirPlay tab shows whether it's installed.
 - **Allow firewall access**: if Windows Firewall asks, allow access, and make sure the iPhone and the PC are on the same Wi-Fi network.
+- **Can't find Screen Mirroring**: it's in the iPhone's **Control Center** (swipe down from the top-right corner), shown as two overlapping rectangles. It isn't in the Settings app. If the icon isn't there, touch and hold an empty spot in Control Center → Add a Control → search for Screen Mirroring.
+- **The PC isn't in the list**: school or work Wi-Fi sometimes blocks devices from finding each other, even on the same network. Try home Wi-Fi, or connect both the PC and the iPhone to another phone's hotspot.
 - **"The AirPlay core closed right after starting"**: this usually means the core settings have a mistake, such as a device name with a space or settings split across lines in the tray's "Edit UxPlay Arguments". V20261215-2 and later fix this automatically before starting the receiver. If it still won't start, click **Reset Core Settings** on the AirPlay tab to restore the defaults (your current settings are backed up first).
 
 ### Q4: How do I update to a new version? Do I need to download the cores again?

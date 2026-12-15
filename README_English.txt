@@ -53,7 +53,18 @@ GitHub: https://github.com/begin0808/QPhoneMirror
    The first time, if a "Bonjour Service Required" window appears, click Yes, then click Yes
    in User Account Control (administrator rights needed, one time only). If you click No,
    the receiver closes and the status shows that it's off.
-4. On the iPhone, open Control Center > Screen Mirroring and choose this PC.
+4. Open Screen Mirroring on the iPhone or iPad:
+   (1) Swipe down from the top-right corner (where the battery icon is) to open
+       Control Center.
+   (2) Tap the icon with two overlapping rectangles. That's Screen Mirroring.
+   (3) Choose "uxplay-windows" from the list (or the name you set).
+   (4) The first time, if Windows Firewall asks on the PC, click Allow.
+   Screen Mirroring is in Control Center, not in the Settings app. If the icon
+   isn't there, touch and hold an empty spot in Control Center (or tap + in the
+   top-left corner) > Add a Control > search for Screen Mirroring.
+   If the PC isn't in the list, make sure both are on the same Wi-Fi. School or
+   work Wi-Fi sometimes blocks devices from finding each other; try home Wi-Fi
+   or a phone hotspot instead.
 5. Landscape: turn off Rotation Lock on the iPhone and turn it sideways. Apps that
    support landscape switch automatically. Advanced: right-click the uxplay-windows
    tray icon > Edit UxPlay Arguments (Advanced). At the end of the same line, add a space
