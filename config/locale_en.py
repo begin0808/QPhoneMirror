@@ -959,6 +959,8 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "an empty spot in Control Center (or tap + in the top-left corner) → Add a Control → search for Screen Mirroring.\n"
         "  If the PC isn't in the list: make sure the iPhone and the PC are on the same Wi-Fi. School or work Wi-Fi "
         "sometimes blocks devices from finding each other; try home Wi-Fi or a phone hotspot instead.\n"
+        "  The iPhone can only be mirrored, not controlled with the PC's mouse: AirPlay only sends the picture and sound "
+        "to the PC, so operate the iPhone itself (only Android phones can be controlled with the PC's mouse).\n"
         "  If the status stays at \"AirPlay receiver is off\", the Bonjour service usually wasn't installed (you clicked No, "
         "declined User Account Control, or don't have administrator rights). Click Start AirPlay Receiver again and allow the install.\n"
         "  Landscape view: turn off Rotation Lock in Control Center on the iPhone, then turn the phone sideways. "

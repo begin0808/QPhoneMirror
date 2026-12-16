@@ -65,6 +65,9 @@ GitHub: https://github.com/begin0808/QPhoneMirror
    If the PC isn't in the list, make sure both are on the same Wi-Fi. School or
    work Wi-Fi sometimes blocks devices from finding each other; try home Wi-Fi
    or a phone hotspot instead.
+   The iPhone can only be mirrored, not controlled with the PC's mouse. AirPlay
+   only sends the picture and sound to the PC, so operate the iPhone itself
+   (only Android phones can be controlled with the PC's mouse).
 5. Landscape: turn off Rotation Lock on the iPhone and turn it sideways. Apps that
    support landscape switch automatically. Advanced: right-click the uxplay-windows
    tray icon > Edit UxPlay Arguments (Advanced). At the end of the same line, add a space

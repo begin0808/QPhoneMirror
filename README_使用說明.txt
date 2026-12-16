@@ -59,6 +59,8 @@ GitHub 開源專案：https://github.com/begin0808/QPhoneMirror
      空白處長按（或按左上角「＋」）→「加入控制項」→ 搜尋「螢幕鏡像輸出」加回來。
    ※ 清單裡看不到電腦：請確認 iPhone 和電腦連同一個 Wi-Fi；學校或公司的 Wi-Fi 有時會封鎖
      裝置互相搜尋，可改用家裡的 Wi-Fi 或手機熱點。
+   ※ iPhone 只能投影，無法用電腦滑鼠控制：AirPlay 只會把畫面和聲音傳到電腦，請直接在
+     iPhone 上操作（安卓手機才能用電腦滑鼠控制）。
 5. 橫向畫面：在 iPhone「控制中心」關閉「螢幕方向鎖定」再把手機打橫，支援橫向的 App 會自動變成橫向。
    進階：在系統匣 uxplay-windows 圖示按右鍵 →「Edit UxPlay Arguments (Advanced)」，在同一行最後面
    加上一個空格和 -r R 或 -r L（例如「-n uxplay-windows -nh -r R」），重新開啟接收器後，電腦上的畫面
