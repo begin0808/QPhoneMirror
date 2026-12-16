@@ -74,6 +74,9 @@ GitHub: https://github.com/begin0808/QPhoneMirror
    a mistake. QPhoneMirror fixes them and restarts the receiver automatically. If it still
    won't start, click Reset Core Settings on the AirPlay tab to restore the defaults (your
    current settings are backed up first).
+   On PCs whose Windows user name isn't in English, QPhoneMirror turns off the core's
+   Bluetooth discovery before starting, so the core doesn't close right away. The
+   iPhone still finds the PC over Wi-Fi.
 
 ------------------------------------------------------------
 [Screen Recorder]

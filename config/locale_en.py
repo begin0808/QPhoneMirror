@@ -506,6 +506,15 @@ EN: dict[str, str] = {
         'Restored the default AirPlay core settings (device name "uxplay-windows").'
     ),
     "檢查 AirPlay 核心參數時發生錯誤：{error}": "Error while checking the AirPlay core settings: {error}",
+    "調整 AirPlay 核心的藍牙探索設定時發生錯誤：{error}": "Error while changing the AirPlay core's Bluetooth discovery setting: {error}",
+    (
+        "這台電腦的 Windows 使用者資料夾名稱含有中文，AirPlay 核心的「藍牙探索」功能在這種路徑下會讓核心無法啟動，"
+        "已自動關閉藍牙探索（iPhone 仍會透過 Wi-Fi 找到電腦，不影響投影）。"
+    ): (
+        "The Windows user folder name on this PC contains non-English characters. With such a path, the AirPlay core's "
+        "Bluetooth discovery stops the core from starting, so Bluetooth discovery has been turned off. "
+        "The iPhone still finds the PC over Wi-Fi, and mirroring isn't affected."
+    ),
     "重設核心參數": "Reset Core Settings",
     "要把 AirPlay 核心參數恢復成預設值嗎？\n\n裝置名稱會改回「uxplay-windows」，其他自訂參數（例如畫面旋轉）也會清除；原本的設定會自動備份。": (
         'Restore the default AirPlay core settings?\n\nThe device name goes back to "uxplay-windows" and other custom '

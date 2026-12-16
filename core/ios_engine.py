@@ -235,6 +235,11 @@ class IOSEngine:
                 uxplay_args.repair_args(drop_unknown=False, log_cb=log_cb)
             except Exception as exc:
                 self._log(log_cb, tr("檢查 AirPlay 核心參數時發生錯誤：{error}", error=exc))
+            # 使用者資料夾名稱有中文時，核心的藍牙探索會讓它一啟動就結束：開啟前先關閉
+            try:
+                uxplay_args.disable_ble_if_needed(log_cb=log_cb)
+            except Exception as exc:
+                self._log(log_cb, tr("調整 AirPlay 核心的藍牙探索設定時發生錯誤：{error}", error=exc))
             self._args_retry = _args_retry
 
             bonjour_state, _ = bonjour_service_state()

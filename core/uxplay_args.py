@@ -64,6 +64,49 @@ def args_file_path() -> Path:
     return Path(base) / "leapbtw" / "uxplay-windows" / ARGS_FILE_NAME
 
 
+SETTINGS_KEY = r"Software\leapbtw\uxplay-windows"
+BLE_VALUE = "ble_enabled"
+
+
+def has_non_ascii_profile() -> bool:
+    """Windows 使用者資料夾（或 AppData）路徑是否含有中文等非英文字元。
+
+    攜帶版核心預設開啟「藍牙探索」，會把 -ble %APPDATA%\\...\\uxplay_status.ble 交給 UxPlay；
+    核心以 UTF-8 傳入路徑，UxPlay 卻用系統字碼頁檢查檔案能否寫入，路徑有中文時一定失敗，
+    於是 exit(1)，核心不到一秒就結束（使用者名稱是中文的電腦都會遇到）。
+    """
+    paths = [os.environ.get("USERPROFILE", ""), os.environ.get("APPDATA", ""), str(args_file_path())]
+    return any(p and not p.isascii() for p in paths)
+
+
+def disable_ble_if_needed(log_cb: Optional[Callable[[str], None]] = None) -> bool:
+    """使用者資料夾路徑有中文時，關閉核心的藍牙探索（iPhone 仍會透過 Wi-Fi 找到電腦）。
+
+    設定存在核心的 QSettings（HKCU\\Software\\leapbtw\\uxplay-windows 的 ble_enabled）。
+    有實際修改才回傳 True 並寫進執行紀錄；已經是關閉狀態就不重複提示。
+    """
+    if os.name != "nt" or not has_non_ascii_profile():
+        return False
+    import winreg
+
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, SETTINGS_KEY) as key:
+        try:
+            value, _kind = winreg.QueryValueEx(key, BLE_VALUE)
+        except FileNotFoundError:
+            value = None
+        if str(value).strip().lower() == "false":
+            return False
+        winreg.SetValueEx(key, BLE_VALUE, 0, winreg.REG_SZ, "false")
+    if log_cb:
+        log_cb(
+            tr(
+                "這台電腦的 Windows 使用者資料夾名稱含有中文，AirPlay 核心的「藍牙探索」功能在這種路徑下會讓核心無法啟動，"
+                "已自動關閉藍牙探索（iPhone 仍會透過 Wi-Fi 找到電腦，不影響投影）。"
+            )
+        )
+    return True
+
+
 def read_args() -> Optional[str]:
     """讀取參數檔；檔案不存在（核心第一次啟動會自動建立預設值）或讀不到時回傳 None。"""
     path = args_file_path()
