@@ -365,7 +365,7 @@ class AppUpdateDialog:
                     self._w["close"].configure(text=tr("稍後再說"))
                 if not err and new_root is not None:
                     # 下載完成時使用者已按了取消
-                    threading.Thread(target=updater.discard_prepared, daemon=True).start()
+                    self._discard_in_background()
                     self._set_progress(None)
                     self._set_status(tr("已取消更新。"))
                     self._set_install_enabled(True)
@@ -380,21 +380,39 @@ class AppUpdateDialog:
 
             def _go(root: Path) -> None:
                 self._downloading = False
+                # 先恢復按鈕：若更新被擋下或無法啟動更新程式（程式沒有關閉），對話框仍可以操作
+                if self._is_open():
+                    self._w["page"].configure(state="normal")
+                    self._w["close"].configure(text=tr("稍後再說"))
                 if self._cancel.is_set():
-                    threading.Thread(target=updater.discard_prepared, daemon=True).start()
-                    if self._is_open():
-                        self._w["page"].configure(state="normal")
-                        self._w["close"].configure(text=tr("稍後再說"))
+                    self._discard_in_background()
                     self._set_progress(None)
                     self._set_status(tr("已取消更新。"))
                     self._set_install_enabled(True)
                     self._log(tr("一鍵更新未完成：{error}", error=tr("已取消更新。")))
                     return
+                self._set_install_enabled(True)
                 self._on_ready(root, info.version)
+                if not getattr(self._master, "_closing", False):
+                    # 更新被擋下（例如剛開始錄影）或無法啟動更新程式：程式沒有關閉
+                    self._set_progress(None)
+                    self._set_status(tr("更新沒有開始，原本的程式沒有變動，可以稍後再按一次「立即更新」。"))
 
             self._after(_done)
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _discard_in_background(self) -> None:
+        """在背景刪除已解壓縮的新版暫存；刪除期間再按「立即更新」會請使用者稍候。"""
+        self.cleanup_running = True
+
+        def _run() -> None:
+            try:
+                updater.discard_prepared()
+            finally:
+                self.cleanup_running = False
+
+        threading.Thread(target=_run, daemon=True).start()
 
     # ── 主題換色 ──
     def apply_theme(self, theme: Dict[str, Any]) -> None:

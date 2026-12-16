@@ -360,13 +360,15 @@ class IOSEngine:
             state, status = bonjour_service_state()
             successor = self._wait_for_successor(exe_name, proc.pid) if state == "running" else None
             with self._lock:
-                stopped = self._proc is not proc
+                current = self._proc
+                stopped = current is not proc
                 self._stopped_pids.discard(proc.pid)
                 if not stopped:
                     self._proc = successor
             if stopped:
-                # 等待接手的期間使用者已按「停止接收」或關閉程式：一併結束剛重新啟動的核心，避免殘留
-                if successor is not None:
+                # 只有在使用者按了「停止接收」或關閉程式（_proc 已清空）時，才結束剛重新啟動的核心。
+                # 若使用者在等待期間又自己開啟了新的接收器（_proc 已換成新程序），不能把它關掉。
+                if successor is not None and current is None:
                     self._terminate_tree(successor)
                 return
             if successor is None:

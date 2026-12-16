@@ -826,6 +826,11 @@ class QPhoneMirrorApp(ctk.CTk):
         self._closing = True
         self.tab_android.stop_polling()
         self.tab_recorder.stop_timer_only()
+        # 安卓同步錄影的浮動計時視窗也改為「儲存中」，收尾期間不再跳秒、按鈕也不能再按
+        try:
+            self.tab_android.record_indicator.set_saving()
+        except Exception:
+            pass
 
         own_adb_running = self._is_own_adb_running()
         has_active_jobs = (

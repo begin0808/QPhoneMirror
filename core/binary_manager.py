@@ -102,7 +102,7 @@ class BinaryManager:
                     os.replace(old_dir, target)
                     self.last_restored_cores.append(core_name)
                 else:
-                    shutil.rmtree(old_dir)
+                    shutil.rmtree(long_path(old_dir))
                     removed += 1
             except Exception:
                 pass
@@ -112,7 +112,7 @@ class BinaryManager:
                 if not path.exists() or now - path.stat().st_mtime <= STALE_TEMP_MIN_AGE_SEC:
                     continue
                 if path.is_dir():
-                    shutil.rmtree(path)
+                    shutil.rmtree(long_path(path))
                 else:
                     path.unlink()
                 removed += 1
@@ -714,10 +714,10 @@ class BinaryManager:
                     os.replace(backup, dest_dir)
                 raise
             if backup is not None:
-                shutil.rmtree(backup, ignore_errors=True)
+                shutil.rmtree(long_path(backup), ignore_errors=True)
         finally:
             if stage.exists():
-                shutil.rmtree(stage, ignore_errors=True)
+                shutil.rmtree(long_path(stage), ignore_errors=True)
 
     @staticmethod
     def _extract_zip_flattened(file_obj, dest_dir: Path) -> None:

@@ -844,6 +844,9 @@ EN: dict[str, str] = {
     "解壓縮新版失敗：{error}": "Couldn't extract the new version: {error}",
     "GitHub 回傳的更新資訊格式不正確，請稍後再試。": "GitHub returned unexpected update information. Please try again later.",
     "新版壓縮檔內容異常，已停止更新。": "The new ZIP looks wrong. The update was stopped.",
+    "更新沒有開始，原本的程式沒有變動，可以稍後再按一次「立即更新」。": (
+        "The update didn't start and nothing was changed. You can click Update Now again later."
+    ),
     "已取消更新。": "Update canceled.",
     "正在向 GitHub 檢查最新版本...": "Checking GitHub for the latest version...",
     "你使用的已經是最新版本，不需要更新。": "You're already on the latest version.",
