@@ -50,9 +50,15 @@ class LogWindowManager:
             self._poll_job = None
 
     def _drain_queue(self) -> None:
+        """定時輪詢：把佇列的訊息寫進畫面後，再排下一次。"""
         self._poll_job = None
         if self._stopped:
             return
+        self._flush_queue()
+        self._schedule_drain()
+
+    def _flush_queue(self) -> None:
+        """立即把佇列的訊息寫進畫面（不另外排程，避免重複開啟視窗時疊加多個計時器）。"""
 
         batch: List[str] = []
         while True:
@@ -80,8 +86,6 @@ class LogWindowManager:
                 except Exception:
                     pass
 
-        self._schedule_drain()
-
     def append(self, message: str) -> None:
         """從任何背景執行緒安全地新增一筆帶時間戳記的執行紀錄（絕不直接呼叫 Tk API 造成死鎖）。"""
         now = datetime.now().strftime("%H:%M:%S")
@@ -94,7 +98,7 @@ class LogWindowManager:
     def show(self) -> None:
         """開啟或將執行紀錄獨立視窗帶到最前景。"""
         # 先把佇列中待處理訊息刷入 _entries
-        self._drain_queue()
+        self._flush_queue()
         if self._is_open() and self._win is not None:
             self._win.deiconify()
             self._win.lift()
@@ -199,7 +203,7 @@ class LogWindowManager:
             self._textbox.configure(state="disabled")
 
     def _copy_all(self) -> None:
-        self._drain_queue()
+        self._flush_queue()
         content = "\n".join(self._entries)
         if content:
             try:

@@ -201,6 +201,9 @@ class AndroidEngine:
         log_cb: LogCallback = None,
     ) -> tuple[bool, str, Optional[str]]:
         """將已插線的 USB 手機一鍵切換為 Wi-Fi 無線 ADB 連線。"""
+        if "._adb-tls-connect._tcp" in serial or "._adb-tls-pairing._tcp" in serial:
+            # Android 11 以上無線偵錯的序號：已經是無線連線，不能再執行 adb tcpip（會中斷目前連線）
+            return True, tr("此手機已在無線連線模式 ({serial})。", serial=serial), None
         if ":" in serial:
             ip = serial.split(":")[0]
             return True, tr("此手機已在無線連線模式 ({serial})。", serial=serial), ip
@@ -241,10 +244,12 @@ class AndroidEngine:
             return False, tr("請輸入完整的配對 IP 與連接埠（例如 192.168.1.105:38123）。")
         host_part, port_part = target.rsplit(":", 1)
         try:
-            ipaddress.ip_address(host_part.strip())
+            host_ip = ipaddress.IPv4Address(host_part.strip())
             port_num = int(port_part.strip())
             if not (1 <= port_num <= 65535):
                 raise ValueError("port out of range")
+            # 去掉冒號前後的空白（例如「192.168.1.105 : 38123」），adb pair 才認得
+            target = f"{host_ip}:{port_num}"
         except ValueError:
             return False, tr("配對 IP 或連接埠格式不正確，請確認格式為「IPv4:連接埠」（例如 192.168.1.105:38123）。")
 
@@ -259,7 +264,7 @@ class AndroidEngine:
         if ok and "successfully paired" in low:
             msg = tr(
                 "無線配對成功（{target}）！\n"
-                "請接著在上方「Wi-Fi 無線重連」欄位輸入手機「無線偵錯」主畫面的 IP:連接埠，再按下「連線 Wi-Fi」即可開始投影。",
+                "請接著在上方「Wi-Fi 重連」欄位輸入手機「無線偵錯」主畫面的 IP:連接埠，再按下「連線 Wi-Fi」即可開始投影。",
                 target=target,
             )
             self._log(log_cb, tr("已完成免插線無線配對：{target}", target=target))

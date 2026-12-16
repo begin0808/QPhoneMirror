@@ -89,5 +89,10 @@ GitHub: https://github.com/begin0808/QPhoneMirror
 3. Audio: system audio (off by default), microphone, or both mixed together.
    Choose quality, frame rate (30/60 FPS) and the save folder.
 4. Click "Start Recording". When you're done, click "Stop & Save".
+   Click "Pause" and "Resume" while recording; nothing is recorded while paused,
+   and the parts are joined into one MP4 when you stop. A floating timer in the
+   top-right corner shows the time and has Pause and Stop buttons; it doesn't
+   show up in the recording. Turn on "Minimize this window when recording
+   starts" to send QPhoneMirror to the taskbar.
 5. Recording Netflix, Disney+ or similar services gives a black video with sound.
    These services use DRM, which blocks all screen recorders. This is expected.

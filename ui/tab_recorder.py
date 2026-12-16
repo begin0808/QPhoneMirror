@@ -1156,6 +1156,11 @@ class RecorderTab(ctk.CTkScrollableFrame):
     def stop_timer_only(self) -> None:
         """僅取消 UI 錄影計時器（由主視窗背景收尾流程呼叫）。"""
         self._stop_timer()
+        # 浮動計時視窗改為「儲存中」：停止跳秒，暫停與停止按鈕也不能再按
+        try:
+            self.record_indicator.set_saving()
+        except Exception:
+            pass
 
     def _open_captures_dir(self) -> None:
         try:

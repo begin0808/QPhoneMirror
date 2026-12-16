@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
@@ -182,10 +183,16 @@ class SettingsManager:
     def __init__(self, settings_path: Path | None = None) -> None:
         self.path = settings_path or get_settings_path()
         self._data: Dict[str, Any] = dict(DEFAULT_SETTINGS)
+        # 背景執行緒（例如自動檢查更新）也會寫入設定：讀寫與存檔都要上鎖，避免同時存檔互相覆蓋
+        self._lock = threading.RLock()
         self.load()
 
     def load(self) -> Dict[str, Any]:
         """從磁碟載入設定；若檔案損毀則先備份為 .bak 再採用預設值。"""
+        with self._lock:
+            return self._load_locked()
+
+    def _load_locked(self) -> Dict[str, Any]:
         self._data = dict(DEFAULT_SETTINGS)
         if self.path.exists():
             try:
@@ -207,6 +214,10 @@ class SettingsManager:
 
     def save(self) -> bool:
         """以原子寫入方式將目前設定儲存至 settings.json，避免寫入中斷造成設定檔毀損。"""
+        with self._lock:
+            return self._save_locked()
+
+    def _save_locked(self) -> bool:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = self.path.with_suffix(".json.tmp")
@@ -220,18 +231,22 @@ class SettingsManager:
             return False
 
     def get(self, key: str, default: Any = None) -> Any:
-        return self._data.get(key, DEFAULT_SETTINGS.get(key, default))
+        with self._lock:
+            return self._data.get(key, DEFAULT_SETTINGS.get(key, default))
 
     def set(self, key: str, value: Any, auto_save: bool = True) -> None:
-        self._data[key] = value
-        if auto_save:
-            self.save()
+        with self._lock:
+            self._data[key] = value
+            if auto_save:
+                self._save_locked()
 
     def update(self, values: Dict[str, Any], auto_save: bool = True) -> None:
-        self._data.update(values)
-        if auto_save:
-            self.save()
+        with self._lock:
+            self._data.update(values)
+            if auto_save:
+                self._save_locked()
 
     @property
     def data(self) -> Dict[str, Any]:
-        return dict(self._data)
+        with self._lock:
+            return dict(self._data)

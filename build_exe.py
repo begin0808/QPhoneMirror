@@ -127,6 +127,7 @@ def sync_build_version() -> str:
     if readme_file.is_file():
         r_content = readme_file.read_text(encoding="utf-8")
         r_content = re.sub(rf"版本：{VERSION_PATTERN}", f"版本：{today_ver}", r_content)
+        r_content = re.sub(r"© \d{4} Studio0808", f"© {today_year} Studio0808", r_content)
         readme_file.write_text(r_content, encoding="utf-8")
 
     readme_en = ROOT / "README_English.txt"

@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import messagebox
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 import customtkinter as ctk
 import psutil
@@ -137,6 +137,9 @@ class QPhoneMirrorApp(ctk.CTk):
         def _worker() -> None:
             try:
                 self.binary_manager.cleanup_stale_temp_files()
+                if getattr(self.binary_manager, "last_restored_cores", None):
+                    # 還原了上次更新到一半的核心：更新側邊欄與各分頁的核心狀態
+                    self.after(0, self._recheck_all_cores)
             except Exception:
                 pass
 
@@ -851,20 +854,37 @@ class QPhoneMirrorApp(ctk.CTk):
         except Exception:
             pass
 
+        def _step(action: Callable[[], None]) -> None:
+            # 每個步驟各自保護：前一步出錯也不影響後面關閉投影、AirPlay 與 ADB
+            try:
+                action()
+            except Exception:
+                pass
+
+        def _stop_recorder() -> None:
+            if self.recorder_engine.is_recording():
+                self.recorder_engine.stop_recording(log_cb=self.log_manager.append)
+            elif self.recorder_engine.is_busy():
+                # 不設上限：合成本身已有依錄影長度計算的逾時（最長 2 倍錄影時間 + 120 秒），
+                # 若在此提前放棄等待，長時間錄影會在合成途中被結束程式中斷。
+                self.recorder_engine.wait_until_idle(timeout=None)
+
+        def _stop_android() -> None:
+            if self.android_engine.is_mirroring():
+                self.android_engine.stop_all(log_cb=self.log_manager.append)
+
+        def _stop_airplay() -> None:
+            if self.ios_engine.is_running():
+                self.ios_engine.stop_airplay(log_cb=self.log_manager.append)
+
+        def _stop_adb() -> None:
+            if own_adb_running:
+                self.android_engine.kill_adb_server()
+
         def _cleanup_worker() -> None:
             try:
-                if self.recorder_engine.is_recording():
-                    self.recorder_engine.stop_recording(log_cb=self.log_manager.append)
-                elif self.recorder_engine.is_busy():
-                    # 不設上限：合成本身已有依錄影長度計算的逾時（最長 2 倍錄影時間 + 120 秒），
-                    # 若在此提前放棄等待，長時間錄影會在合成途中被結束程式中斷。
-                    self.recorder_engine.wait_until_idle(timeout=None)
-                if self.android_engine.is_mirroring():
-                    self.android_engine.stop_all(log_cb=self.log_manager.append)
-                if self.ios_engine.is_running():
-                    self.ios_engine.stop_airplay(log_cb=self.log_manager.append)
-                if own_adb_running:
-                    self.android_engine.kill_adb_server()
+                for action in (_stop_recorder, _stop_android, _stop_airplay, _stop_adb):
+                    _step(action)
             finally:
                 try:
                     self.after(0, self._finalize_destroy)

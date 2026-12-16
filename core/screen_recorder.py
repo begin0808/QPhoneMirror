@@ -238,7 +238,8 @@ class _WasapiWavRecorder:
                 spk = sc.default_speaker()
                 if spk is None:
                     raise RuntimeError(tr("找不到預設系統喇叭裝置"))
-                mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
+                # 用裝置 id 精準對應：以名稱查詢時，喇叭與麥克風同名（常見於 USB 耳麥）會改錄到麥克風
+                mic = sc.get_microphone(id=spk.id, include_loopback=True)
             else:
                 mic = None
                 for candidate in sc.all_microphones(include_loopback=False):
@@ -959,7 +960,9 @@ class ScreenRecorderEngine:
 
         if saved is None:
             # 2. 備援：改存純畫面（仍盡量接成一個檔案），接合失敗則分段保存
-            ok_result, msg, saved = self._salvage_video_only(valid, final_out, temp_dir, total_elapsed, audio_error, log_cb)
+            ok_result, msg, saved = self._salvage_video_only(
+                valid, final_out, temp_dir, total_elapsed, audio_error, log_cb, has_audio=has_audio
+            )
             if saved is not None and temp_dir is not None and temp_dir in saved.parents:
                 self._last_saved_path = saved
                 return ok_result, msg, saved
@@ -1004,6 +1007,11 @@ class ScreenRecorderEngine:
             shutil.copy2(str(seg.video), str(out))
             return True, ""
         except Exception as exc:
+            # 複製到一半失敗（例如磁碟已滿）：刪掉不完整的檔案，避免留下無法播放的影片
+            try:
+                out.unlink(missing_ok=True)
+            except Exception:
+                pass
             return False, str(exc)
 
     @staticmethod
@@ -1031,8 +1039,10 @@ class ScreenRecorderEngine:
         total_elapsed: float,
         reason: Optional[str],
         log_cb: LogCallback,
+        has_audio: bool = True,
     ) -> tuple[bool, str, Optional[Path]]:
-        target = final_out.with_name(f"{final_out.stem}{tr('_無音訊')}.mp4")
+        # 本來就沒有錄聲音時，保留原檔名，也不提「音訊合成失敗」
+        target = final_out.with_name(f"{final_out.stem}{tr('_無音訊')}.mp4") if has_audio else final_out
         videos: List[Path] = []
         for idx, seg in enumerate(segments):
             if not seg.video.is_file():
@@ -1051,7 +1061,10 @@ class ScreenRecorderEngine:
             try:
                 if len(videos) == 1:
                     shutil.move(str(videos[0]), str(target))
-                msg = tr("音訊合成失敗（{error}），已保留完整純畫面影片：{name}", error=reason, name=target.name)
+                if has_audio:
+                    msg = tr("音訊合成失敗（{error}），已保留完整純畫面影片：{name}", error=reason, name=target.name)
+                else:
+                    msg = tr("錄影已儲存：{name}（轉換為標準 MP4 時發生問題：{error}，影片仍可播放）", name=target.name, error=reason)
                 self._log(log_cb, msg)
                 return True, msg, target
             except Exception as move_exc:
@@ -1152,7 +1165,8 @@ class ScreenRecorderEngine:
         """將視訊軌 (-c:v copy 無損) 與 1~2 條 WAV 音訊軌安全原子合成為最終 MP4。
 
         - 先輸出到同資料夾的 .muxing.mp4，確認成功後才原子替換為最終檔名。
-        - 不使用 -shortest，避免單一音訊異常截斷完整影片。
+        - 音軌先以 apad 補足靜音再配合 -shortest，輸出長度一律等於畫面長度：音訊提早中斷不會截斷影片，
+          停止或暫停時 FFmpeg 收尾期間多錄到的聲音也會被裁掉，多段接合時不會在接合點出現定格與多餘的聲音。
         - 依錄影長度動態計算逾時，避免長時間高畫質錄影被 60 秒截斷。
         - offsets[i]：第 i 條音軌開始收錄的時間減去畫面第一格的時間（秒）。負值代表音訊較早開始，
           裁掉開頭多出的部分；正值代表音訊較晚開始，在開頭補上靜音，使聲音與畫面對齊。
@@ -1172,11 +1186,12 @@ class ScreenRecorderEngine:
         cmd.extend(
             [
                 "-filter_complex",
-                build_audio_sync_filter(len(wav_paths), offsets),
+                build_audio_sync_filter(len(wav_paths), offsets) + ";[aout]apad[apad]",
                 "-map",
                 "0:v:0",
                 "-map",
-                "[aout]",
+                "[apad]",
+                "-shortest",
                 "-c:v",
                 "copy",
                 "-c:a",

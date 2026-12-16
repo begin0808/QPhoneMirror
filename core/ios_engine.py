@@ -14,7 +14,7 @@ from typing import Any, Callable, Optional, Set
 
 import psutil
 
-from config.i18n import tr
+from config.i18n import is_english, tr
 from core import uxplay_args
 from core.binary_manager import BinaryManager
 
@@ -23,6 +23,7 @@ StatusCallback = Optional[Callable[[str, str], None]]
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 BONJOUR_INFO_URL = "https://support.apple.com/zh-tw/106380"
+BONJOUR_INFO_URL_EN = "https://support.apple.com/en-us/106380"
 
 _VIRTUAL_ADAPTER_KEYWORDS = (
     "vethernet",
@@ -131,7 +132,7 @@ def check_bonjour_service() -> tuple[bool, str]:
 
 def open_bonjour_guide() -> None:
     """開啟 Apple 官方 Bonjour 資訊頁面供使用者下載安裝。"""
-    webbrowser.open(BONJOUR_INFO_URL)
+    webbrowser.open(BONJOUR_INFO_URL_EN if is_english() else BONJOUR_INFO_URL)
 
 
 class IOSEngine:
@@ -359,11 +360,15 @@ class IOSEngine:
             state, status = bonjour_service_state()
             successor = self._wait_for_successor(exe_name, proc.pid) if state == "running" else None
             with self._lock:
-                if self._proc is not proc:
-                    self._stopped_pids.discard(proc.pid)
-                    return
+                stopped = self._proc is not proc
                 self._stopped_pids.discard(proc.pid)
-                self._proc = successor
+                if not stopped:
+                    self._proc = successor
+            if stopped:
+                # 等待接手的期間使用者已按「停止接收」或關閉程式：一併結束剛重新啟動的核心，避免殘留
+                if successor is not None:
+                    self._terminate_tree(successor)
+                return
             if successor is None:
                 break
             # 核心自行重新啟動（例如剛裝好 Bonjour 服務）：接手新的程序並繼續追蹤
@@ -496,6 +501,11 @@ class IOSEngine:
         if not proc:
             return
 
+        self._terminate_tree(proc)
+        self._log(log_cb, tr("已停止 iPhone AirPlay 接收器。"))
+
+    def _terminate_tree(self, proc: Any) -> None:
+        """結束核心程序與其子程序。"""
         try:
             if self._proc_alive(proc):
                 parent = psutil.Process(proc.pid)
@@ -514,7 +524,6 @@ class IOSEngine:
                 proc.kill()
             except Exception:
                 pass
-        self._log(log_cb, tr("已停止 iPhone AirPlay 接收器。"))
 
     @staticmethod
     def _log(cb: LogCallback, message: str) -> None:

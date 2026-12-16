@@ -266,11 +266,17 @@ EN: dict[str, str] = {
     "配對碼須為 6 位數字，請確認手機「使用配對碼配對裝置」畫面上的數字。": (
         'The pairing code must be the 6 digits shown under "Pair device with pairing code".'
     ),
-    "無線配對成功（{target}）！\n請接著在上方「Wi-Fi 無線重連」欄位輸入手機「無線偵錯」主畫面的 IP:連接埠，再按下「連線 Wi-Fi」即可開始投影。": (
+    "無線配對成功（{target}）！\n請接著在上方「Wi-Fi 重連」欄位輸入手機「無線偵錯」主畫面的 IP:連接埠，再按下「連線 Wi-Fi」即可開始投影。": (
         "Paired with {target}.\nNow enter the IP:port shown on the phone's Wireless debugging screen "
         "in the Wi-Fi field above, then click Connect."
     ),
     "無線配對失敗：{error}": "Pairing failed: {error}",
+    "投影異常結束（狀態碼 {code}），請按左下角「檢視執行紀錄」查看原因。": (
+        "Mirroring stopped unexpectedly (code {code}). Click View Log in the lower-left corner to see why."
+    ),
+    "錄影已儲存：{name}（轉換為標準 MP4 時發生問題：{error}，影片仍可播放）": (
+        "Recording saved: {name} (converting it to a standard MP4 failed: {error}, but the video still plays)."
+    ),
     "請確認手機與電腦在同一個 Wi-Fi，且配對碼尚未過期。": (
         "Make sure both devices are on the same Wi-Fi and the code hasn't expired."
     ),
@@ -981,6 +987,12 @@ GUIDE_CARDS_EN: list[tuple[str, str]] = [
         "hardware-accelerated apps) or Select Area.\n"
         "  • Audio: record system audio (off by default), your microphone, or both. Both tracks are mixed automatically.\n"
         "  • Quality: three quality levels at 30 or 60 FPS. Change Folder sets where screenshots and recordings are saved.\n"
+        "  • Pause / Resume: click Pause while recording; nothing is recorded while paused. Click Resume to continue. "
+        "When you stop, the parts are joined into one MP4 automatically.\n"
+        "  • Floating timer: once recording starts, a small timer appears in the top-right corner of the screen with "
+        "Pause and Stop buttons. It doesn't show up in the recording.\n"
+        "  • Turn on \"Minimize this window when recording starts\" to send QPhoneMirror to the taskbar so it doesn't "
+        "cover what you're recording.\n"
         "  • Always finish with Stop & Save so the MP4 file is written correctly.",
     ),
     (

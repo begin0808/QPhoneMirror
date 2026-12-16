@@ -287,13 +287,15 @@ class AppUpdateDialog:
         threading.Thread(target=_worker, daemon=True).start()
 
     def _render_latest(self, info: updater.UpdateInfo) -> None:
+        self._log(tr("檢查更新：目前已是最新版本（{version}）。", version=APP_VERSION))
+        if not self._is_open():
+            return
         self._w["header"].configure(text=tr("目前已是最新版本"))
         self._w["version"].configure(text=tr("目前版本：{version}（GitHub 最新版：{latest}）", version=APP_VERSION, latest=info.version))
         self._set_notes(info.notes)
         self._set_status(tr("你使用的已經是最新版本，不需要更新。"))
         self._set_install_enabled(False)
         self._w["close"].configure(text=tr("關閉視窗"))
-        self._log(tr("檢查更新：目前已是最新版本（{version}）。", version=APP_VERSION))
 
     def _render_available(self, info: updater.UpdateInfo) -> None:
         if not self._is_open():
@@ -350,20 +352,45 @@ class AppUpdateDialog:
                 err = str(exc)
 
             def _done() -> None:
+                if not err and new_root is not None and not self._cancel.is_set():
+                    # 倒數期間仍視為下載中：按「取消」或關閉視窗會取消更新，不會突然關閉程式
+                    self._set_progress(1.0)
+                    self._set_status(tr("新版已下載並驗證完成，程式即將關閉並自動更新，完成後會自動重新開啟。"))
+                    self._log(tr("新版 {latest} 已下載並驗證完成，準備關閉程式並替換。", latest=info.version))
+                    self._master.after(1200, lambda: _go(new_root))
+                    return
                 self._downloading = False
                 if self._is_open():
                     self._w["page"].configure(state="normal")
                     self._w["close"].configure(text=tr("稍後再說"))
+                if not err and new_root is not None:
+                    # 下載完成時使用者已按了取消
+                    threading.Thread(target=updater.discard_prepared, daemon=True).start()
+                    self._set_progress(None)
+                    self._set_status(tr("已取消更新。"))
+                    self._set_install_enabled(True)
+                    self._log(tr("一鍵更新未完成：{error}", error=tr("已取消更新。")))
+                    return
                 if err or new_root is None:
                     self._set_progress(None)
                     self._set_status(err or tr("更新失敗，原本的程式沒有變動。"))
                     self._set_install_enabled(True)
                     self._log(tr("一鍵更新未完成：{error}", error=err))
                     return
-                self._set_progress(1.0)
-                self._set_status(tr("新版已下載並驗證完成，程式即將關閉並自動更新，完成後會自動重新開啟。"))
-                self._log(tr("新版 {latest} 已下載並驗證完成，準備關閉程式並替換。", latest=info.version))
-                self._master.after(1200, lambda: self._on_ready(new_root, info.version))
+
+            def _go(root: Path) -> None:
+                self._downloading = False
+                if self._cancel.is_set():
+                    threading.Thread(target=updater.discard_prepared, daemon=True).start()
+                    if self._is_open():
+                        self._w["page"].configure(state="normal")
+                        self._w["close"].configure(text=tr("稍後再說"))
+                    self._set_progress(None)
+                    self._set_status(tr("已取消更新。"))
+                    self._set_install_enabled(True)
+                    self._log(tr("一鍵更新未完成：{error}", error=tr("已取消更新。")))
+                    return
+                self._on_ready(root, info.version)
 
             self._after(_done)
 

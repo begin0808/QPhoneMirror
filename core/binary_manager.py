@@ -18,6 +18,7 @@ import requests
 
 from config.i18n import tr
 from config.settings import get_bin_dir, get_ffmpeg_dir, get_scrcpy_dir, get_uxplay_dir, set_hidden_attribute
+from core.self_update_apply import long_path
 
 ProgressCallback = Optional[Callable[[float, str], None]]
 LogCallback = Optional[Callable[[str], None]]
@@ -70,6 +71,7 @@ class BinaryManager:
         self.scrcpy_dir = get_scrcpy_dir()
         self.uxplay_dir = get_uxplay_dir()
         self.ffmpeg_dir = get_ffmpeg_dir()
+        self.last_restored_cores: list = []
         self._cached_status: Optional[EngineBinaryStatus] = None
         self._ensure_dirs()
 
@@ -85,6 +87,7 @@ class BinaryManager:
         candidates.extend(self.bin_dir.glob(f"{STAGE_DIR_PREFIX}*"))
         now = time.time()
         removed = 0
+        self.last_restored_cores: list = []
 
         # 舊版備份資料夾：若替換途中程式被強制結束導致正式資料夾不見，先還原而不是刪除
         for old_dir in self.bin_dir.glob(f"{OLD_DIR_PREFIX}*"):
@@ -97,6 +100,7 @@ class BinaryManager:
                     if target.exists():
                         target.rmdir()
                     os.replace(old_dir, target)
+                    self.last_restored_cores.append(core_name)
                 else:
                     shutil.rmtree(old_dir)
                     removed += 1
@@ -114,6 +118,9 @@ class BinaryManager:
                 removed += 1
             except Exception:
                 pass
+        if self.last_restored_cores:
+            # 還原了上次更新到一半的核心：清除快取，下次檢測才會看到它
+            self.invalidate_cache()
         return removed
 
     def invalidate_cache(self) -> None:
@@ -276,7 +283,10 @@ class BinaryManager:
                 timeout=timeout,
             ) as dl:
                 dl.raise_for_status()
-                total_size = int(dl.headers.get("content-length", 0))
+                try:
+                    total_size = int(dl.headers.get("content-length") or 0)
+                except ValueError:
+                    total_size = 0
                 downloaded = 0
                 for chunk in dl.iter_content(chunk_size=131072):
                     if not chunk:
@@ -726,8 +736,9 @@ class BinaryManager:
                 target_path = dest_dir.joinpath(*rel_parts)
                 if not target_path.resolve().is_relative_to(dest_resolved):
                     continue
-                target_path.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(member, "r") as src, open(target_path, "wb") as dst:
+                # 使用長路徑格式：程式資料夾較深時，核心內的深層檔案（例如 GStreamer 外掛）才不會超過 260 字元
+                os.makedirs(long_path(target_path.parent), exist_ok=True)
+                with zf.open(member, "r") as src, open(long_path(target_path), "wb") as dst:
                     shutil.copyfileobj(src, dst)
 
     @staticmethod

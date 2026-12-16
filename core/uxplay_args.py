@@ -29,13 +29,17 @@ _NO_VALUE = {
     "-rpi", "-rpifb", "-rpigl", "-rpiwl", "-taper", "-v4l2",
 }
 _REQUIRED_VALUE = {
-    "-allow", "-artp", "-as", "-block", "-f", "-fps", "-md", "-n", "-r", "-reset", "-s", "-scrsv",
-    "-vc", "-vd", "-vdmp", "-vp", "-vrtp", "-vs",
+    "-allow", "-artp", "-as", "-block", "-db", "-f", "-fps", "-md", "-n", "-r", "-reset", "-s", "-scrsv",
+    "-vc", "-vd", "-vp", "-vrtp", "-vs",
 }
 _OPTIONAL_VALUE = {
-    "-admp", "-al", "-async", "-ble", "-ca", "-d", "-dacp", "-db", "-hls", "-key", "-lang", "-m",
-    "-mp4", "-nc", "-p", "-pin", "-pw", "-rc", "-reg", "-restrict", "-srgb", "-vol", "-vsync",
+    "-admp", "-al", "-async", "-ble", "-ca", "-d", "-dacp", "-hls", "-key", "-lang", "-m",
+    "-mp4", "-nc", "-p", "-pin", "-pw", "-rc", "-reg", "-restrict", "-srgb", "-vdmp", "-vol", "-vsync",
 }
+# 可以接兩個值的參數（例如「-admp 5 audio」「-p tcp 7100」）
+_TWO_VALUES = {"-p", "-admp", "-vdmp"}
+# 負數設定值（例如「-db -30」「-db -30:0」）不是參數
+_NEGATIVE_VALUE_RE = re.compile(r"^-\.?\d")
 # 這些參數會讓 UxPlay 印出說明或版本後直接結束（-t 已被移除，會以錯誤結束）
 _EXIT_OPTIONS = {"-h", "-help", "--help", "-?", "-v", "-t"}
 _KNOWN = _NO_VALUE | _REQUIRED_VALUE | _OPTIONAL_VALUE | _EXIT_OPTIONS
@@ -152,7 +156,7 @@ def check_args(content: str, drop_unknown: bool = False) -> ArgsCheck:
         normalized.append(tok)
 
     def _is_option(tok: str) -> bool:
-        return tok.startswith("-")
+        return tok.startswith("-") and not _NEGATIVE_VALUE_RE.match(tok)
 
     out: List[str] = []
     i, n = 0, len(normalized)
@@ -216,7 +220,7 @@ def check_args(content: str, drop_unknown: bool = False) -> ArgsCheck:
         if tok in _OPTIONAL_VALUE:
             out.append(tok)
             i += 1
-            max_values = 2 if tok in ("-p", "-admp") else 1
+            max_values = 2 if tok in _TWO_VALUES else 1
             taken = 0
             while taken < max_values and i < n and not _is_option(normalized[i]):
                 if tok == "-p" and taken == 1 and out[-1] not in ("tcp", "udp"):
@@ -245,7 +249,13 @@ def _backup(path: Path) -> Optional[Path]:
     """把目前的參數檔備份成 arguments.txt.bak-日期時間，只保留最近幾份。"""
     if not path.is_file():
         return None
-    backup = path.with_name(f"{ARGS_FILE_NAME}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup = path.with_name(f"{ARGS_FILE_NAME}.bak-{stamp}")
+    seq = 1
+    while backup.exists():
+        # 同一秒內備份兩次時加上序號，不覆蓋前一份
+        backup = path.with_name(f"{ARGS_FILE_NAME}.bak-{stamp}-{seq}")
+        seq += 1
     backup.write_bytes(path.read_bytes())
     olds = sorted(path.parent.glob(f"{ARGS_FILE_NAME}.bak-*"))
     for old in olds[:-BACKUP_KEEP]:
@@ -290,7 +300,7 @@ def repair_args(drop_unknown: bool, log_cb: Optional[Callable[[str], None]] = No
     log_cb(
         tr(
             "AirPlay 核心的參數設定有誤，已自動修正：{fixes}。修正後的參數：{args}",
-            fixes="；".join(result.fixes),
+            fixes=tr("；").join(result.fixes),
             args=result.fixed,
         )
     )

@@ -130,7 +130,8 @@ def replace_program_files(src_root: Path, target_dir: Path, log: _Logger) -> Non
     if not (target_dir / EXE_NAME).exists():
         raise RuntimeError(f"{EXE_NAME} not found in {target_dir}")
 
-    items = sorted(p.name for p in src_root.iterdir() if p.name not in KEEP_ITEMS)
+    # Windows 檔名不分大小寫：Bin、CONFIG 等寫法也一律視為使用者資料，永遠不替換
+    items = sorted(p.name for p in src_root.iterdir() if p.name.lower() not in KEEP_ITEMS)
     backup = target_dir / UPDATE_DIR_NAME / "backup"
     if _exists(backup):
         shutil.rmtree(long_path(backup), ignore_errors=True)
@@ -146,12 +147,15 @@ def replace_program_files(src_root: Path, target_dir: Path, log: _Logger) -> Non
                 _retry(lambda c=cur, n=name: _move(c, backup / n), f"move old {name}", log)
                 moved.append(name)
         for name in items:
-            _retry(lambda n=name: _copy(src_root / n, target_dir / n), f"copy new {name}", log)
+            # 先記下來：複製到一半失敗時，還原流程也會清掉這個半成品
             copied.append(name)
+            _retry(lambda n=name: _copy(src_root / n, target_dir / n), f"copy new {name}", log)
         log("new program files are in place")
     except Exception as exc:
         log(f"replace failed, restoring the previous version: {exc}")
         for name in copied:
+            if name in moved:
+                continue  # 下面還原舊版時會先清掉
             try:
                 _remove(target_dir / name)
             except Exception as rm_exc:
@@ -244,6 +248,8 @@ def _show_progress_window(work) -> None:
     root.title("QPhoneMirror")
     root.resizable(False, False)
     root.attributes("-topmost", True)
+    # 替換途中不能關閉：關掉視窗會中斷替換，程式可能無法開啟
+    root.protocol("WM_DELETE_WINDOW", lambda: None)
     tk.Label(
         root,
         text="正在更新 QPhoneMirror，完成後會自動重新開啟…\nUpdating QPhoneMirror. It will reopen automatically.",
@@ -266,7 +272,9 @@ def _show_progress_window(work) -> None:
         finally:
             done.set()
 
-    threading.Thread(target=_run, daemon=True).start()
+    # 不設為 daemon：即使視窗被意外結束，替換與失敗還原也一定會完整跑完
+    worker = threading.Thread(target=_run, daemon=False)
+    worker.start()
 
     def _poll() -> None:
         if done.is_set():
@@ -275,7 +283,10 @@ def _show_progress_window(work) -> None:
             root.after(150, _poll)
 
     root.after(150, _poll)
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        worker.join()
 
 
 def run_from_argv(argv: List[str]) -> Optional[int]:

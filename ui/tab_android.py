@@ -958,6 +958,17 @@ class AndroidTab(ctk.CTkScrollableFrame):
             self.device_status_lbl.configure(text=tr("請先接上 USB 線並按下「掃描手機」，即可一鍵切換為無線連線。"))
             self.log_cb(tr("尚未選擇任何 USB 手機，無法切換無線模式。"))
             return
+        if dev.state != "device":
+            msg = tr("手機目前尚未就緒（{state}），請確認手機已點選「允許 USB 偵錯」。", state=dev.state)
+            self.device_status_lbl.configure(text=msg)
+            self.log_cb(msg)
+            return
+        if dev.connection_type == "wifi":
+            # 已經是無線連線：不重新切換，也不改寫原本的 IP 與連接埠
+            msg = tr("此手機已在無線連線模式 ({serial})。", serial=dev.serial)
+            self.device_status_lbl.configure(text=msg)
+            self.log_cb(msg)
+            return
 
         self._wifi_busy = True
         try:
@@ -1194,7 +1205,12 @@ class AndroidTab(ctk.CTkScrollableFrame):
 
     def _on_mirror_exit(self, serial: str, code: int) -> None:
         if not self._stopping:
-            self.device_status_lbl.configure(text=tr("投影視窗已關閉，隨時可再次按下「開始投影」。"))
+            if code not in (0, None):
+                self.device_status_lbl.configure(
+                    text=tr("投影異常結束（狀態碼 {code}），請按左下角「檢視執行紀錄」查看原因。", code=code)
+                )
+            else:
+                self.device_status_lbl.configure(text=tr("投影視窗已關閉，隨時可再次按下「開始投影」。"))
         if serial in self._recording_serials:
             self._recording_serials.discard(serial)
             if code != 0:

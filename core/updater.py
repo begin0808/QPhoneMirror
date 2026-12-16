@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -35,7 +36,9 @@ FEED_OVERRIDE_ENV = "QPM_UPDATE_FEED_URL"
 
 VERSION_RE = re.compile(r"^V(\d{8})(?:-(\d+))?$")
 ASSET_RE = re.compile(r"^QPhoneMirror_V\d{8}(?:-\d+)?_Win64_Portable\.zip$", re.IGNORECASE)
-SHA_IN_NOTES_RE = re.compile(r"virustotal\.com/gui/file/([0-9a-fA-F]{64})|SHA-?256[^0-9a-fA-F]{0,12}([0-9a-fA-F]{64})")
+VT_SHA_RE = re.compile(r"virustotal\.com/gui/file/([0-9a-fA-F]{64})")
+LABEL_SHA_RE = re.compile(r"sha-?256.{0,80}?(?<![0-9a-f])([0-9a-f]{64})(?![0-9a-f])", re.IGNORECASE | re.DOTALL)
+HTML_TAG_RE = re.compile(r"<[^>]+>")
 HEADERS = {"User-Agent": "QPhoneMirror-Updater"}
 
 
@@ -91,11 +94,22 @@ def pick_notes_language(body: str) -> str:
     return "\n".join(lines).strip()
 
 
-def _sha_from_notes(body: str) -> str:
-    m = SHA_IN_NOTES_RE.search(body or "")
-    if not m:
-        return ""
-    return (m.group(1) or m.group(2) or "").lower()
+def _sha_from_notes(body: str, asset_name: str = "") -> str:
+    """從發布說明（Markdown 或 GitHub 發布頁的 HTML）找出壓縮檔的 SHA-256。
+
+    依序找：緊接在壓縮檔名前面的雜湊（檔案校驗區塊）、VirusTotal 報告連結、「SHA-256」字樣後面的雜湊。
+    """
+    raw = body or ""
+    text = html.unescape(HTML_TAG_RE.sub(" ", raw))
+    if asset_name:
+        m = re.search(rf"(?<![0-9a-f])([0-9a-f]{{64}})\s+\*?{re.escape(asset_name)}", text, re.IGNORECASE)
+        if m:
+            return m.group(1).lower()
+    m = VT_SHA_RE.search(raw)
+    if m:
+        return m.group(1).lower()
+    m = LABEL_SHA_RE.search(text)
+    return m.group(1).lower() if m else ""
 
 
 # ── 查詢最新版 ──
@@ -112,6 +126,8 @@ def check_latest(timeout: int = 12) -> UpdateInfo:
             data = resp.json()
         except Exception as exc:
             raise UpdateError(tr("GitHub 回傳的更新資訊格式不正確，請稍後再試。")) from exc
+        if not isinstance(data, dict):
+            raise UpdateError(tr("GitHub 回傳的更新資訊格式不正確，請稍後再試。"))
         tag = str(data.get("tag_name", "")).strip()
         body = str(data.get("body", "") or "")
         info = UpdateInfo(
@@ -119,7 +135,10 @@ def check_latest(timeout: int = 12) -> UpdateInfo:
             notes=pick_notes_language(body),
             page_url=str(data.get("html_url") or f"{GITHUB_URL}/releases/tag/{tag}"),
         )
-        for asset in data.get("assets", []) or []:
+        assets = data.get("assets", []) or []
+        for asset in assets if isinstance(assets, list) else []:
+            if not isinstance(asset, dict):
+                continue
             name = str(asset.get("name", ""))
             if ASSET_RE.match(name):
                 info.asset_name = name
@@ -130,7 +149,7 @@ def check_latest(timeout: int = 12) -> UpdateInfo:
                     info.sha256 = digest.split(":", 1)[1].strip().lower()
                 break
         if not info.sha256:
-            info.sha256 = _sha_from_notes(body)
+            info.sha256 = _sha_from_notes(body, info.asset_name)
         if not parse_version(tag):
             raise UpdateError(tr("無法辨識最新版的版本號：{tag}", tag=tag or "?"))
         return info
@@ -156,7 +175,7 @@ def check_latest(timeout: int = 12) -> UpdateInfo:
         page_url=web.url,
         asset_name=asset,
         download_url=f"{GITHUB_URL}/releases/download/{tag}/{asset}",
-        sha256=_sha_from_notes(web.text),
+        sha256=_sha_from_notes(web.text, asset),
     )
 
 
@@ -233,12 +252,17 @@ def download_and_prepare(
         part.unlink(missing_ok=True)
         raise UpdateError(tr("檔案完整性驗證失敗（SHA-256 不符），請重新下載。"))
 
+    if cancel_event is not None and cancel_event.is_set():
+        part.unlink(missing_ok=True)
+        raise UpdateError(tr("已取消更新。"))
     _emit(0.88, tr("驗證完成，正在解壓縮新版..."))
     try:
-        new_root = _extract(part, staging)
+        new_root = _extract(part, staging, cancel_event)
     except UpdateError:
+        discard_prepared()
         raise
     except Exception as exc:
+        discard_prepared()
         raise UpdateError(tr("解壓縮新版失敗：{error}", error=exc)) from exc
     finally:
         part.unlink(missing_ok=True)
@@ -246,7 +270,14 @@ def download_and_prepare(
     return new_root
 
 
-def _extract(zip_path: Path, staging: Path) -> Path:
+def discard_prepared() -> None:
+    """取消或失敗時，刪除已解壓縮的新版暫存。"""
+    staging = update_dir() / "new"
+    if os.path.lexists(long_path(staging)):
+        shutil.rmtree(long_path(staging), ignore_errors=True)
+
+
+def _extract(zip_path: Path, staging: Path, cancel_event: Optional[threading.Event] = None) -> Path:
     """解壓縮到 staging；去掉壓縮檔最外層的「QPhoneMirror_免安裝版_Vxxx」資料夾並使用長路徑格式，
     避免程式資料夾路徑較深時，_internal 內的長檔名超過 Windows 260 字元限制。"""
     with zipfile.ZipFile(zip_path) as zf:
@@ -264,6 +295,8 @@ def _extract(zip_path: Path, staging: Path) -> Path:
             raise UpdateError(tr("新版壓縮檔內找不到 QPhoneMirror.exe，已停止更新。"))
         os.makedirs(long_path(staging), exist_ok=True)
         for member, name in zip(members, names):
+            if cancel_event is not None and cancel_event.is_set():
+                raise UpdateError(tr("已取消更新。"))
             rel = name[len(prefix):] if prefix and name.startswith(prefix) else name
             if not rel or rel == "/":
                 continue
