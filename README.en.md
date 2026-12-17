@@ -110,12 +110,17 @@
 - **Android phones can**: Android mirroring talks to the phone over USB debugging, so you can use the PC's mouse and keyboard to operate the phone.
 - **Want a mouse on the iPhone?** The iPhone can pair with a Bluetooth mouse directly. Turn on Settings > Accessibility > Touch > AssistiveTouch, then pair the mouse under Devices (the mouse connects to the iPhone, not through the PC).
 
-### Q5: How do I update to a new version? Do I need to download the cores again?
+### Q5: Does it work with tablets? What about Chromebooks?
+- **Android tablets: yes.** They work like Android phones: turn on USB debugging to mirror, and you can operate the tablet with the PC's mouse and keyboard. Android 5.0 or later is required; mirroring with sound and wireless pairing need Android 11 or later. Tablets managed by a school often have Developer options locked, so ask the administrator to allow it.
+- **iPad: yes.** It works like the iPhone: swipe down from the top-right corner to open Control Center, tap Screen Mirroring, and choose uxplay-windows. It can only be mirrored, not controlled with the PC's mouse.
+- **Chromebook: no.** Chromebooks run ChromeOS, not Android. They don't have the USB debugging that Android phones can turn on, and they don't support AirPlay, so neither mirroring method works.
+
+### Q6: How do I update to a new version? Do I need to download the cores again?
 - **V20261215 and later**: click **Check for App Updates** in the lower-left corner, then **Update Now** when a new version is out. QPhoneMirror downloads it, verifies the SHA-256, replaces itself and reopens in about a minute. Only the app itself is replaced: `bin` (cores), `config` (settings) and `captures` (screenshots and recordings) are kept. If the update fails, the previous version is restored automatically.
 - **Updating from an earlier version (one time only)**: download and extract the new version, then copy the `bin` and `config` folders from your old folder into the new one (`captures` too, if you like). Your cores and settings carry over.
 - **When automatic update isn't possible**: if QPhoneMirror is in `Program Files`, on a write-protected USB drive, or the PC has restore protection, it can't replace its own files. Click **Download Page** and update manually as described above.
 
-### Q6: Why do recordings of Netflix and other streaming services have sound but a black picture?
+### Q7: Why do recordings of Netflix and other streaming services have sound but a black picture?
 - **This is expected, not a bug**: video on Netflix, Disney+, Apple TV+ and similar services is protected by DRM. Windows renders it through a protected video path, so every screen recorder (including OBS and Xbox Game Bar) captures a black picture.
 - **All three capture modes behave the same**: full screen, app window and selected region all show black for protected video.
 - **Everything else records normally**: regular web pages, slides, software tutorials, online meetings and the phone mirroring window are not affected.
